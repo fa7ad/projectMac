@@ -1,3 +1,4 @@
+import AppKit
 import CoreAudio
 import Foundation
 import Observation
@@ -12,7 +13,7 @@ final class AppCoordinator {
     let audioFeed = AudioFeed()
     let renderStats = RenderStats()
     let mirrorController = MirrorController()
-    let hdrGain = HDRGain()
+    let hdrBoost = AtomicFloat(1) // 0...1 of each display's headroom
     /// Mirrors `MirrorController.isSpanning` for the menu checkmark.
     var isSpanning = false
     /// Display > Span Test Pattern: a static alignment grid instead of the preset.
@@ -65,7 +66,7 @@ final class AppCoordinator {
             height: defaults.integer(forKey: AppSettingsKeys.meshSizeY)
         )
         presetManager.setShuffle(defaults.bool(forKey: AppSettingsKeys.shufflePresets))
-        hdrGain.value = Float(defaults.double(forKey: AppSettingsKeys.hdrGain))
+        hdrBoost.value = Float(defaults.double(forKey: AppSettingsKeys.hdrBoost) / 100)
         let broadcastEnabled = defaults.bool(forKey: AppSettingsKeys.broadcastSceneStream)
         sceneStreamBroadcaster.isEnabled.store(broadcastEnabled, ordering: .relaxed)
         // No validation: a malformed string just yields a bad host/port 0, which the broadcaster reports as a send error.
@@ -104,6 +105,16 @@ final class AppCoordinator {
         tapController?.invalidate()
         tapController = nil
         sceneStreamBroadcaster.stop()
+    }
+
+    /// Quits and starts a fresh copy once this process has exited (for launch-only settings).
+    func relaunch() {
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/bin/sh")
+        task.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; open \"$0\"",
+                          Bundle.main.bundlePath, String(ProcessInfo.processInfo.processIdentifier)]
+        try? task.run()
+        NSApp.terminate(nil)
     }
 
     private func reconcileTap(with apps: [AudioApp]) {

@@ -43,6 +43,8 @@ final class ProjectMGLView: NSOpenGLView {
     private var sceneSize: (width: GLsizei, height: GLsizei) = (0, 0)
     // HDR output only (nil otherwise): boosts highlights while drawing the texture to the window.
     private var expandPass: ExpandPass?
+    /// This window's display headroom (HDR only), refreshed on the main thread.
+    let headroom = AtomicFloat(1)
 
     static func makePixelFormat() -> NSOpenGLPixelFormat {
         let attrs: [NSOpenGLPixelFormatAttribute] = [
@@ -57,8 +59,6 @@ final class ProjectMGLView: NSOpenGLView {
 
     override func prepareOpenGL() {
         super.prepareOpenGL()
-        wantsBestResolutionOpenGLSurface = true
-        wantsExtendedDynamicRangeOpenGLSurface = HDR.isActive
         openGLContext?.makeCurrentContext()
         if HDR.isActive { expandPass = ExpandPass() }
 
@@ -82,6 +82,24 @@ final class ProjectMGLView: NSOpenGLView {
             guard let self, self.renderScale != self.appliedRenderScale else { return }
             self.reshape()
         }
+        if HDR.isActive {
+            // Polled: covers the window (or a mirror) moving to another display.
+            Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    let headroom = HDR.headroom(of: self.window?.screen)
+                    if headroom != self.headroom.value {
+                        self.logger.info("HDR headroom \(headroom) on \(self.window?.screen?.localizedName ?? "?", privacy: .public)")
+                    }
+                    self.headroom.value = headroom
+                    self.coordinator.renderStats.hdrHeadroom = NSScreen.screens.map {
+                        ($0.localizedName, $0.maximumExtendedDynamicRangeColorComponentValue,
+                         $0.maximumPotentialExtendedDynamicRangeColorComponentValue)
+                    }
+                    self.coordinator.mirrorController.updateHeadroom()
+                }
+            }
+        }
         startDisplayLink()
         coordinator.start()
     }
@@ -99,7 +117,7 @@ final class ProjectMGLView: NSOpenGLView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        if HDR.isActive { window?.colorSpace = .extendedSRGB }
+        if HDR.isActive { window?.colorSpace = HDR.colorSpace }
         window?.makeFirstResponder(self)
         // The View menu's "Enter Full Screen" and the green button both send toggleFullScreen:
         // (the menu item down the responder chain, which reaches this view first), so they
@@ -222,7 +240,7 @@ final class ProjectMGLView: NSOpenGLView {
             expandPass.draw(texture: sceneTexture,
                             uvOffset: (Float(src.x0) / sw, Float(src.y0) / sh),
                             uvScale: (Float(src.x1 - src.x0) / sw, Float(src.y1 - src.y0) / sh),
-                            gain: coordinator.hdrGain.value, width: GLint(backing.width), height: GLint(backing.height))
+                            peak: HDR.peak(boost: coordinator.hdrBoost.value, headroom: headroom.value), width: GLint(backing.width), height: GLint(backing.height))
         } else {
             glBindFramebuffer(GLenum(GL_READ_FRAMEBUFFER), sceneFramebuffer)
             glBindFramebuffer(GLenum(GL_DRAW_FRAMEBUFFER), 0)
@@ -243,7 +261,7 @@ final class ProjectMGLView: NSOpenGLView {
         // After the flush so the scene texture's commands are submitted before the mirror
         // contexts read it; the main lock stays held so a resize can't reallocate it meanwhile.
         coordinator.mirrorController.draw(texture: sceneTexture, width: sceneSize.width, height: sceneSize.height,
-                                          gain: coordinator.hdrGain.value)
+                                          boost: coordinator.hdrBoost.value)
         ctx.unlock()
     }
 

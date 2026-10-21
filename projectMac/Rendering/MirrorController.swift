@@ -411,9 +411,14 @@ final class MirrorController: @unchecked Sendable {
 
     /// CVDisplayLink thread, after the main view's frame is flushed (so the texture's
     /// commands are submitted before another context reads it).
-    func draw(texture: GLuint, width: GLsizei, height: GLsizei, gain: Float) {
+    func draw(texture: GLuint, width: GLsizei, height: GLsizei, boost: Float) {
         let current = windows.withLock { $0 }
-        for mirror in current { mirror.glView.draw(texture: texture, width: width, height: height, gain: gain) }
+        for mirror in current { mirror.glView.draw(texture: texture, width: width, height: height, boost: boost) }
+    }
+
+    /// Main thread: each mirror's display headroom, for the HDR boost.
+    func updateHeadroom() {
+        for mirror in windows.withLock({ $0 }) { mirror.glView.headroom.value = HDR.headroom(of: mirror.screen) }
     }
 }
 
@@ -431,7 +436,7 @@ private final class MirrorWindow: NSWindow {
         contentAspectRatio = size
         isReleasedWhenClosed = false
         collectionBehavior = [.fullScreenPrimary]
-        if HDR.isActive { colorSpace = .extendedSRGB }
+        if HDR.isActive { colorSpace = HDR.colorSpace }
         center()
     }
 
@@ -553,6 +558,7 @@ private final class MirrorWindow: NSWindow {
 private final class MirrorGLView: NSOpenGLView {
     private var readFramebuffer: GLuint = 0
     private var expandPass: ExpandPass? // HDR only; created lazily in this view's context
+    let headroom = AtomicFloat(1) // this window's display headroom, set by `updateHeadroom`
     private var backingSize = (width: GLint(1), height: GLint(1)) // under the context lock
     private var region = SceneRegion.full // under the context lock
 
@@ -625,7 +631,7 @@ private final class MirrorGLView: NSOpenGLView {
         ctx.unlock()
     }
 
-    func draw(texture: GLuint, width: GLsizei, height: GLsizei, gain: Float) {
+    func draw(texture: GLuint, width: GLsizei, height: GLsizei, boost: Float) {
         guard let ctx = openGLContext else { return }
         ctx.lock()
         defer { ctx.unlock() }
@@ -639,7 +645,7 @@ private final class MirrorGLView: NSOpenGLView {
             expandPass.draw(texture: texture,
                             uvOffset: (Float(r.x0) / Float(width), Float(r.y0) / Float(height)),
                             uvScale: (Float(r.x1 - r.x0) / Float(width), Float(r.y1 - r.y0) / Float(height)),
-                            gain: gain, width: backingSize.width, height: backingSize.height)
+                            peak: HDR.peak(boost: boost, headroom: headroom.value), width: backingSize.width, height: backingSize.height)
         } else {
             if readFramebuffer == 0 { glGenFramebuffers(1, &readFramebuffer) }
             glBindFramebuffer(GLenum(GL_READ_FRAMEBUFFER), readFramebuffer)

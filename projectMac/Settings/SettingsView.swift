@@ -19,7 +19,8 @@ struct SettingsView: View {
     @AppStorage(AppSettingsKeys.renderScale) private var renderScale: Double = 1.0
     @AppStorage(AppSettingsKeys.hdrEnabled) private var hdrEnabled: Bool = false
     @AppStorage(AppSettingsKeys.borderlessMode) private var borderlessMode: String = "off"
-    @AppStorage(AppSettingsKeys.hdrGain) private var hdrGain: Double = 2.0
+    @AppStorage(AppSettingsKeys.hdrBoost) private var hdrBoost: Double = 100.0
+    @State private var confirmRestart = false
 
     @AppStorage(AppSettingsKeys.oscDestination) private var oscDestination: String = AppSettingsKeys.defaultOSCDestination
 
@@ -60,7 +61,14 @@ struct SettingsView: View {
         .onChange(of: shufflePresets) { applySettings() }
         .onChange(of: broadcastSceneStream) { applySettings() }
         .onChange(of: oscDestination) { applySettings() }
-        .onChange(of: hdrGain) { applySettings() }
+        .onChange(of: hdrBoost) { applySettings() }
+        .onChange(of: hdrEnabled) { confirmRestart = hdrEnabled != HDR.isActive }
+        .alert("Restart to \(hdrEnabled ? "turn on" : "turn off") HDR output?", isPresented: $confirmRestart) {
+            Button("Restart") { coordinator.relaunch() }
+            Button("Later", role: .cancel) {}
+        } message: {
+            Text("The change applies the next time projectMac starts.")
+        }
     }
 
     /// A grouped form that sizes the window to its content (a grouped Form's own ideal
@@ -89,9 +97,9 @@ struct SettingsView: View {
                 hint("Pixels rendered relative to the window. Lower is faster (helps heavy presets and transitions); 200% is sharper but needs a powerful GPU.")
             }
             Section("HDR") {
-                Toggle("HDR output", isOn: $hdrEnabled)
-                hint("Takes effect after restarting the app.")
-                slider("HDR boost", value: $hdrGain, in: 1.0...4.0, format: "%.1f×")
+                Toggle("HDR output (8-bit boost)", isOn: $hdrEnabled)
+                hint("Brightens highlights past SDR white, up to what each display allows. Not true 10-bit HDR: projectM renders at 8 bits per channel, so bright gradients can band. External displays usually need a DisplayPort or USB-C/Thunderbolt connection (HDMI often can't carry 10-bit at 4K60). Takes effect after restarting the app.")
+                slider("HDR boost", value: $hdrBoost, in: 0...100, format: "%.0f%%")
                     .disabled(!hdrEnabled)
             }
             Section("Fullscreen") {

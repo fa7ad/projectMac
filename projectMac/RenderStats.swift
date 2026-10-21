@@ -27,4 +27,6 @@ final class RenderStats {
     /// Why OSC sends are failing (bad destination IP, network error), nil while they
     /// succeed. Only shown while broadcasting is on.
     var sceneStreamError: String?
+    /// HDR only: per display, the headroom macOS grants right now and the most it can give.
+    var hdrHeadroom: [(display: String, current: Double, potential: Double)] = []
 }

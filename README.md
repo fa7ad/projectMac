@@ -41,10 +41,10 @@ Components:
 
 ## Settings
 
-⌘, opens the Settings window, in tabs (General, Displays, Audio & Presets, Scene Stream): mesh quality, render scale (50–200% of the window's pixels), HDR output, borderless
+⌘, opens the Settings window, in tabs (General, Displays, Audio & Presets, Scene Stream): mesh quality, render scale (50–200% of the window's pixels), HDR output (an 8-bit highlight boost, not true 10-bit HDR), borderless
 mirror fullscreen, fullscreen on launch, cursor auto-hide, beat sensitivity, preset duration, shuffle, and the scene-stream
 broadcast toggle and destination — all applied live, except HDR output, which needs a
-restart.
+restart (Settings offers to restart right away).
 
 ## Scene stream (OSC)
 

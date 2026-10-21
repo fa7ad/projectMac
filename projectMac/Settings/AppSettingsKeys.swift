@@ -11,7 +11,7 @@ enum AppSettingsKeys {
     static let broadcastSceneStream = "broadcastSceneStream"
     static let oscDestination = "oscDestination"
     static let hdrEnabled = "hdrEnabled" // read once at launch (pixel format)
-    static let hdrGain = "hdrGain"
+    static let hdrBoost = "hdrBoost" // percent of the display's headroom
     /// "off" | "others" (mirror and span windows) | "all" (the main window too); read at toggle time.
     static let borderlessMode = "borderlessMode"
     static var borderlessForMirrors: Bool { UserDefaults.standard.string(forKey: borderlessMode) != "off" }
@@ -49,7 +49,7 @@ enum AppSettingsKeys {
         broadcastSceneStream: false,
         oscDestination: defaultOSCDestination,
         hdrEnabled: false,
-        hdrGain: 2.0,
+        hdrBoost: 100.0,
         borderlessMode: "off",
         renderScale: 1.0,
         spanLayout: "displays",

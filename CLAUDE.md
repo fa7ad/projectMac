@@ -200,15 +200,30 @@ must only happen on the main thread.
   attempts at screen-bound overlay windows either covered the display or sank behind
   other apps, so don't go back to that.
 
-- **HDR output** (`Rendering/HDRPass.swift`, opt-in, Settings, restart required): with
-  `hdrEnabled` the GL views use a half-float pixel format +
-  `wantsExtendedDynamicRangeOpenGLSurface` + `.extendedSRGB` window colour space, and
-  the scene texture is drawn through `ExpandPass` (a luma-gated highlight gain, blacks
-  unchanged) instead of a plain blit. Presets are 0...1, so the gain is what produces
-  values above SDR white. The pixel format is fixed at launch (`HDR.isActive`), so
-  mirrors use it too. Prototype: whether a given display actually grants headroom
-  (`NSScreen.maximumExtendedDynamicRangeColorComponentValue`) depends on the macOS
-  "High Dynamic Range" display setting.
+- **HDR output** (`Rendering/HDRPass.swift`, opt-in, Settings, restart required; toggling
+  it offers to relaunch, `AppCoordinator.relaunch`): with `hdrEnabled` the GL views use a
+  half-float pixel format + `wantsExtendedDynamicRangeOpenGLSurface` + an extended
+  *linear* sRGB window colour space (`HDR.colorSpace`), and the scene texture is drawn
+  through `ExpandPass`: decode sRGB to linear, then a luma-gated highlight gain up to
+  `HDR.peak` (the "HDR boost" percentage of the display's headroom; blacks unchanged).
+  Presets are 0...1, so the gain is what produces values above SDR white. The cap is the
+  display's *potential* headroom (`maximumPotentialExtendedDynamicRangeColorComponentValue`,
+  1 on SDR displays), not the current grant: where macOS grants less, the excess clips,
+  and the user prefers that brighter-highlights look to no boost. The grant depends on the
+  link: the LG UltraFine 4K over HDMI (no 10-bit at 4K60) never gets above 1, over
+  USB-C/Thunderbolt it gets ~2.1 (potential 4), even at full brightness and with a DCI-P3
+  profile; the built-in XDR grants up to 16 as its brightness goes down. Set
+  `wantsExtendedDynamicRangeOpenGLSurface` before the view's GL surface exists (the main
+  view's is set in `ProjectMViewRepresentable.makeNSView`, mirrors' in their init): set in
+  `prepareOpenGL` it only took effect once AppKit rebuilt the surface (moving the window
+  to another display), so HDR seemed to depend on fullscreen or on which display the
+  window started on. The debug overlay (`D`) shows granted/max per
+  display. A 1 s main-thread timer reads it per window (main view and each mirror, which
+  can move displays) into an `AtomicFloat` the render thread reads. It is not true 10-bit
+  HDR: projectM renders into RGBA8 targets (upstream projectm#1024), so the gain stretches
+  8-bit steps, hence "8-bit boost" in Settings/README; once that lands, make
+  `sceneTexture` `GL_RGBA16F` and drop the label. The pixel format is fixed at launch
+  (`HDR.isActive`), so mirrors use it too; making it live-switchable is not a goal.
 
 - **`PresetMenu`** (`Presets/PresetMenu.swift`): search and browse for presets, appended to
   the SwiftUI-declared `CommandMenu("Presets")` (which holds next/prev/random). SwiftUI menus

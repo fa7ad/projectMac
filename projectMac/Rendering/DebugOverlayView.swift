@@ -28,6 +28,10 @@ struct DebugOverlayView: View {
                 Text("Buffer overflows: \(stats.audioOverflowCount)")
                     .foregroundStyle(.orange)
             }
+            ForEach(stats.hdrHeadroom, id: \.display) { screen in
+                Text(String(format: "HDR %@: %.2f granted / %.0f max", screen.display, screen.current, screen.potential))
+                    .foregroundStyle(screen.current > 1 ? .green : .white)
+            }
             if let scene = stats.sceneStream {
                 sceneStreamSection(scene)
                 Text(stats.sceneStreamError ?? "OSC: sending")

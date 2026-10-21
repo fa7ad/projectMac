@@ -53,9 +53,11 @@ Package a Release build into `dist/`:
 ./scripts/package.sh [version]            # DMG (version defaults to `git describe`)
 ./scripts/package.sh [version] --no-dmg   # projectMac-<version>.app instead
 ./scripts/package.sh --install            # also replace /Applications/projectMac.app
+./scripts/package.sh v1.0.0 --sign-notarize  # Developer ID + notarized + stapled DMG
 ```
 Pushing a `v*` tag runs `scripts/package.sh` in CI
-(`.github/workflows/release.yml`) and attaches the DMG to a GitHub Release.
+(`.github/workflows/release.yml`) and attaches the DMG to a GitHub Release. That DMG is ad-hoc signed; for a public release, run
+`--sign-notarize` locally and replace it (`gh release upload <tag> <dmg> --clobber`).
 `.github/workflows/build.yml` runs on every push/PR to `main` as a compile-only check
 (`scripts/build.sh --unsigned`). Both workflows share libprojectM's build/cache step via
 the `.github/actions/setup-build` composite action.

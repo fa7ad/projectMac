@@ -91,6 +91,68 @@ final class MirrorController: @unchecked Sendable {
             let isMain = (n.object as? NSWindow) === self?.mainView?.window
             if isMain { DispatchQueue.main.async { self?.relayoutSpan() } }
         }
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.saveMirrors() }
+        }
+        DispatchQueue.main.async { self.restoreMirrors() }
+    }
+
+    /// The mirrors the user opened (not span mode's or the main cover), for the next launch.
+    @MainActor
+    private func saveMirrors() {
+        let entries: [[String: Any]] = windows.withLock { $0 }.filter { !$0.isSpanOwned && !$0.isMainCover }.compactMap { mirror in
+            guard let key = mirror.screen?.spanKey else { return nil }
+            var entry: [String: Any] = ["display": key, "fullscreen": mirror.isVisualizerFullscreen]
+            if let frame = mirror.windowedFrame { entry["frame"] = NSStringFromRect(frame) }
+            return entry
+        }
+        UserDefaults.standard.set(entries, forKey: AppSettingsKeys.savedMirrors)
+    }
+
+    /// Reopens the saved mirrors, each on its own display. One whose display is gone goes to a
+    /// display with no window of ours yet, or is dropped (and so not saved again) if none is free.
+    @MainActor
+    private func restoreMirrors() {
+        guard let ctx = mainView?.openGLContext,
+              let saved = UserDefaults.standard.array(forKey: AppSettingsKeys.savedMirrors) as? [[String: Any]] else { return }
+        let screens = NSScreen.screens
+        var taken = Set([mainView?.window?.screen?.spanKey].compactMap { $0 })
+        var placed: [(screen: NSScreen, entry: [String: Any])] = []
+        var homeless: [[String: Any]] = []
+        for entry in saved {
+            if let screen = screens.first(where: { $0.spanKey == entry["display"] as? String }) {
+                placed.append((screen, entry))
+                taken.insert(screen.spanKey)
+            } else {
+                homeless.append(entry)
+            }
+        }
+        for var entry in homeless {
+            guard let screen = screens.first(where: { !taken.contains($0.spanKey) }) else { break }
+            taken.insert(screen.spanKey)
+            entry["frame"] = nil // it was on the old display
+            placed.append((screen, entry))
+        }
+        for (screen, entry) in placed {
+            let mirror = makeMirror(sharing: ctx)
+            if let frame = (entry["frame"] as? String).map(NSRectFromString) {
+                mirror.setFrame(frame, display: false)
+            } else {
+                mirror.center(on: screen)
+            }
+            mirror.makeKeyAndOrderFront(nil)
+            if entry["fullscreen"] as? Bool == true { mirror.toggleFullScreen(nil) }
+        }
+    }
+
+    /// Main thread: how much the scene (`width`×`height` pixels) must grow so that every
+    /// mirror's aspect-fill crop of it has at least one scene pixel per screen pixel.
+    @MainActor
+    func coverFactor(width: Double, height: Double) -> Double {
+        windows.withLock { $0 }.reduce(1) { factor, mirror in
+            let backing = mirror.glView.convertToBacking(mirror.glView.bounds)
+            return max(factor, backing.width / width, backing.height / height)
+        }
     }
 
     @MainActor
@@ -381,6 +443,7 @@ final class MirrorController: @unchecked Sendable {
         ) { [weak self, weak mirror] _ in
             guard let self else { return }
             self.windows.withLock { list in list.removeAll { $0 === mirror } }
+            self.mainView?.reshape() // the scene may no longer need to cover it
             self.spanWindows.removeAll { $0.window === mirror }
             if mirror?.isMainCover == true {
                 self.mainCover = nil
@@ -392,6 +455,7 @@ final class MirrorController: @unchecked Sendable {
         NotificationCenter.default.addObserver(
             forName: NSWindow.didChangeScreenNotification, object: mirror, queue: .main
         ) { [weak self] _ in self?.relayoutSpan() }
+        mirror.glView.onBackingSizeChange = { [weak self] in self?.mainView?.reshape() }
         windows.withLock { $0.append(mirror) }
         return mirror
     }
@@ -400,13 +464,11 @@ final class MirrorController: @unchecked Sendable {
     func openMirrorWindow() {
         guard let ctx = mainView?.openGLContext else { return }
         let mirror = makeMirror(sharing: ctx)
-        // Start on another display if there is one, so it only needs fullscreening.
-        if let other = NSScreen.screens.first(where: { $0 != mainView?.window?.screen }) {
-            let frame = other.visibleFrame
-            mirror.setFrameOrigin(NSPoint(x: frame.midX - mirror.frame.width / 2,
-                                          y: frame.midY - mirror.frame.height / 2))
-        }
+        // On another display if there is one, straight to fullscreen there.
+        let other = NSScreen.screens.first(where: { $0 != mainView?.window?.screen })
+        if let other { mirror.center(on: other) }
         mirror.makeKeyAndOrderFront(nil)
+        if other != nil { mirror.toggleFullScreen(nil) }
     }
 
     /// CVDisplayLink thread, after the main view's frame is flushed (so the texture's
@@ -500,6 +562,13 @@ private final class MirrorWindow: NSWindow {
     /// Set while in borderless fullscreen: what to put back on exit.
     private var borderless: (frame: NSRect, style: NSWindow.StyleMask, level: NSWindow.Level)?
     var isBorderless: Bool { borderless != nil }
+    /// The frame to restore it to windowed: nil in native fullscreen, which keeps that itself.
+    var windowedFrame: NSRect? { borderless?.frame ?? (styleMask.contains(.fullScreen) ? nil : frame) }
+
+    func center(on screen: NSScreen) {
+        let visible = screen.visibleFrame
+        setFrameOrigin(NSPoint(x: visible.midX - frame.width / 2, y: visible.midY - frame.height / 2))
+    }
 
     // A borderless window refuses key status by default, which would kill the keys.
     override var canBecomeKey: Bool { true }
@@ -635,13 +704,20 @@ private final class MirrorGLView: NSOpenGLView {
         updateBackingSize()
     }
 
+    /// Set by `MirrorController`: the scene grows to cover the largest mirror.
+    var onBackingSizeChange: (() -> Void)?
+
     private func updateBackingSize() {
         guard let ctx = openGLContext else { return }
         ctx.lock()
         ctx.update()
         let backing = convertToBacking(bounds)
-        backingSize = (GLint(backing.width), GLint(backing.height))
+        let size = (GLint(backing.width), GLint(backing.height))
+        let changed = size != backingSize
+        backingSize = size
         ctx.unlock()
+        // After unlocking: the render thread takes the main lock, then this one.
+        if changed { onBackingSizeChange?() }
     }
 
     func draw(texture: GLuint, width: GLsizei, height: GLsizei, boost: Float) {

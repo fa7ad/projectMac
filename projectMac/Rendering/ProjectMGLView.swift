@@ -142,8 +142,11 @@ final class ProjectMGLView: NSOpenGLView {
         guard let pm else { return }
         let scale = renderScale
         appliedRenderScale = scale
-        // While spanning, the scene is the canvas covering every display, not this window.
-        let base = coordinator.mirrorController.spanCanvas ?? (width: Int(backing.width), height: Int(backing.height))
+        // While spanning, the scene is the canvas covering every display; otherwise this
+        // window's shape, grown so the largest mirror isn't upscaled.
+        let mirrors = coordinator.mirrorController
+        let cover = mirrors.coverFactor(width: backing.width, height: backing.height)
+        let base = mirrors.spanCanvas ?? (width: Int(backing.width * cover), height: Int(backing.height * cover))
         var maxSide: GLint = 0
         glGetIntegerv(GLenum(GL_MAX_TEXTURE_SIZE), &maxSide) // 200% of a big display can exceed it
         // Shrink both sides by the same factor if the larger exceeds the texture limit (keeps the aspect).

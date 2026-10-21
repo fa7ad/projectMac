@@ -27,6 +27,8 @@ enum AppSettingsKeys {
         defaults.set(old ? (includesMain ? "all" : "others") : "off", forKey: borderlessMode)
     }
     static let fullscreenOnLaunch = "fullscreenOnLaunch" // read once at launch
+    /// The mirror windows open at quit (display, windowed frame, fullscreen), reopened at launch.
+    static let savedMirrors = "savedMirrors"
     static let hideIdleCursor = "hideIdleCursor" // read at each mouse event
     static let hideCursorDelay = "hideCursorDelay" // seconds
     static let spanLayout = "spanLayout" // "displays" | "arrangement"

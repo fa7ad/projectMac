@@ -157,7 +157,8 @@ must only happen on the main thread.
   that mirror's context lock, with swap interval 0 so a second vsync can't stall the
   render thread. The scene renders once at the main window's size (a bigger mirror
   upscales it); with `borderlessMode` (Settings: off / mirrors and span windows / all windows) `F`/double-click on a mirror instead
-  resizes it to the whole screen frame at `.mainMenu + 1` (covers the notch; `MirrorWindow`
+  resizes it to the whole screen frame at `.mainMenu + 1` while the app is active (covers the notch; drops to
+  `.normal` when another app activates, so Cmd-Tab works; `MirrorWindow`
   overrides `canBecomeKey` and re-takes first responder, or `F` stops working); presets, audio and OSC stay single. Mirrors aren't persisted. The *main* window gets
   borderless the same way, indirectly (`toggleMainFullscreen`; only in "all windows" mode, otherwise
   it uses native fullscreen): it's a SwiftUI window, so it

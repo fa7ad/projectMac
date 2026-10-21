@@ -416,7 +416,8 @@ final class MirrorController: @unchecked Sendable {
         for mirror in current { mirror.glView.draw(texture: texture, width: width, height: height, boost: boost) }
     }
 
-    /// Main thread: each mirror's display headroom, for the HDR boost.
+    /// Each mirror's display headroom, for the HDR boost.
+    @MainActor
     func updateHeadroom() {
         for mirror in windows.withLock({ $0 }) { mirror.glView.headroom.value = HDR.headroom(of: mirror.screen) }
     }
@@ -438,7 +439,19 @@ private final class MirrorWindow: NSWindow {
         collectionBehavior = [.fullScreenPrimary]
         if HDR.isActive { colorSpace = HDR.colorSpace }
         center()
+        // Borderless windows only stay above everything (menu bar included) while we're the
+        // active app, so Cmd-Tab and clicking another app bring it in front, like a game.
+        let center = NotificationCenter.default
+        center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { if self?.borderless != nil { self?.level = .normal } }
+        }
+        center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { if self?.borderless != nil { self?.level = Self.borderlessLevel } }
+        }
     }
+
+    /// Above the menu bar, so a borderless window covers it and the notch band.
+    private static let borderlessLevel = NSWindow.Level.mainMenu + 1
 
     /// Made by span mode (not opened by the user): otherwise an ordinary mirror, it follows the
     /// borderless setting too; the only difference is that span mode closes it.
@@ -542,7 +555,7 @@ private final class MirrorWindow: NSWindow {
     func enterBorderless(on screen: NSScreen) {
         borderless = (frame, styleMask, level)
         styleMask = .borderless
-        level = .mainMenu + 1
+        level = Self.borderlessLevel
         setFrame(screen.frame, display: true)
         makeKeyAndOrderFront(nil) // a borderless window isn't key by default; without it keys go elsewhere
         makeFirstResponder(glView) // changing styleMask drops first responder, so F would go nowhere

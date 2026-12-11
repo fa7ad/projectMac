@@ -1,4 +1,4 @@
-# projectM(ac)
+# (projectM)ac
 
 [![Build](https://github.com/fa7ad/projectMac/actions/workflows/build.yml/badge.svg)](https://github.com/fa7ad/projectMac/actions/workflows/build.yml)
 

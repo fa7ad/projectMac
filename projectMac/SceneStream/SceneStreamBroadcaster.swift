@@ -86,8 +86,9 @@ final class SceneStreamBroadcaster: @unchecked Sendable {
         if !valid {
             logger.error("invalid scene stream host \(host, privacy: .public), not sending")
         }
+        let dest = valid ? addr : nil
         queue.async { [weak self] in
-            self?.destAddr = valid ? addr : nil
+            self?.destAddr = dest
             self?.lastError.withLock { $0 = valid ? nil : "Invalid destination IP: \(host)" }
         }
     }

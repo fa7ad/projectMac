@@ -1,10 +1,11 @@
 import AppKit
+import SceneGL
 
 /// Owns the projectM playlist for one projectm_handle.
 ///
 /// Playlist calls can trigger preset loading, which touches GL resources, so every one runs
 /// inside the GL context (`GLContext.withCurrent`), which also serializes it with rendering
-/// on the CVDisplayLink thread.
+/// on the render thread.
 final class PresetManager {
     private let pm: projectm_handle
     private let gl: GLContext
@@ -48,7 +49,7 @@ final class PresetManager {
     }
 
     /// Fires on *any* switch, including projectM's automatic ones (duration timeout, beat
-    /// cuts) — those run inside `projectm_opengl_render_frame`, so on the CVDisplayLink
+    /// cuts) — those run inside `projectm_opengl_render_frame_fbo`, so on the render
     /// thread. Both paths are serialized by `GLContext.withCurrent`, and `reportCurrentPreset`
     /// hops to main before touching `@Observable` state.
     private static let presetSwitchedCallback: projectm_playlist_preset_switched_event = { _, _, userData in
@@ -137,8 +138,11 @@ final class PresetManager {
         let path = String(cString: cString)
         projectm_playlist_free_string(cString)
         let name = (path as NSString).lastPathComponent
+        // Only ever called on the main thread, which this hops to (the render thread's
+        // automatic switches land here too).
+        nonisolated(unsafe) let report = onPresetChanged
         RunLoop.main.perform {
-            onPresetChanged(name)
+            report(name)
         }
     }
 

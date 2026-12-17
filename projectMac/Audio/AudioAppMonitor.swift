@@ -22,7 +22,7 @@ final class AudioAppMonitor {
     /// One process starting or stopping audio can fire the listener several times.
     private var debounceWorkItem: DispatchWorkItem?
     /// The HAL never delivers change notifications for `kAudioProcessPropertyIsRunningOutput`.
-    private var pollTimer: Timer?
+    private var pollTimer: DispatchSourceTimer?
     /// `AppIdentity` resolution hits the filesystem and LaunchServices; `refresh` runs
     /// every second. Pruned to the PIDs still in the HAL list.
     private var identityCache: [pid_t: AppIdentity] = [:]
@@ -37,9 +37,11 @@ final class AudioAppMonitor {
         listenerBlock = block
         AudioObjectAddPropertyListenerBlock(.system, &address, .main, block)
 
-        pollTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
-            self?.refresh()
-        }
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.schedule(deadline: .now() + 1, repeating: 1)
+        timer.setEventHandler { [weak self] in self?.refresh() }
+        timer.resume()
+        pollTimer = timer
     }
 
     func stop() {
@@ -47,7 +49,7 @@ final class AudioAppMonitor {
             AudioObjectRemovePropertyListenerBlock(.system, &address, .main, block)
             listenerBlock = nil
         }
-        pollTimer?.invalidate()
+        pollTimer?.cancel()
         pollTimer = nil
         debounceWorkItem?.cancel()
         debounceWorkItem = nil

@@ -11,7 +11,6 @@
 		0571F3BEFD95D867BC709D07 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 76B38AE5AA70AE765D07FD02 /* Metal.framework */; };
 		07F1340F1A9B63740D6B0D28 /* AudioToolbox.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E0EF34A472A572AAA4B7C0C2 /* AudioToolbox.framework */; };
 		0ACE38119D2515C1C59EAFFE /* RenderStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BC751495B7B217BB5885958 /* RenderStats.swift */; };
-		0E48E427659DC77ADE6A9C2A /* GLContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CBCBF4C40C684A60B163608 /* GLContext.swift */; };
 		1057D655B737B8DA711760FF /* BpmDetection+Flux.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAD4DB49D3EC4D5A8BC8AB19 /* BpmDetection+Flux.swift */; };
 		2176C63DE83FF11C774324D3 /* LoadingOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C940D4086322443387255EB7 /* LoadingOverlayView.swift */; };
 		230E8AD0C2CCBB60F3CA731B /* PresetManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDEBE2F01E5F07A0F5C7E18F /* PresetManager.swift */; };
@@ -25,6 +24,7 @@
 		588750D79FB037EEF332D945 /* VisualizerKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = E59E583C9E4C2FFC812192FA /* VisualizerKeys.swift */; };
 		58ADFD0B2464A3F66BF41004 /* ProjectMViewRepresentable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B46DA5167DA290CB71BBC15 /* ProjectMViewRepresentable.swift */; };
 		5D7B5C7235860EA14C7C19EE /* SceneReducer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1285155A06E8113348983C75 /* SceneReducer.swift */; };
+		5E82FA671BE36A4C641B3BD0 /* SceneTexture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A694D0E5C43B37D62DC6B05 /* SceneTexture.swift */; };
 		624780E650A39E063138FCAB /* DebugOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEC64E855BEE28F22E040271 /* DebugOverlayView.swift */; };
 		64D64C0A28F05E6927B45963 /* BpmDetection+Tuning.swift in Sources */ = {isa = PBXBuildFile; fileRef = 085C6BAC7069D606D7818332 /* BpmDetection+Tuning.swift */; };
 		6AE11A4F26968C7E10C7C9EE /* CoreAudio.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AFB7C76485D87754950E3DFD /* CoreAudio.framework */; };
@@ -40,6 +40,8 @@
 		8742EEE0CD4BE679C973797C /* CoreAudioExtensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D97E7379DC1E39A879EFCD /* CoreAudioExtensions.swift */; };
 		897150830C331C6A0580CFF6 /* IOSurface.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 47FEC038A85D2C9FAD751870 /* IOSurface.framework */; };
 		8C17F3DEA66126C1F31E6572 /* AutocorrelationFFT.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44BFB286460976943993D2E4 /* AutocorrelationFFT.swift */; };
+		8F4813752C32259DD131C7E5 /* GLContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40140FC39EE937C5713006DA /* GLContext.swift */; };
+		952830666CD028828FC8479F /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 76B38AE5AA70AE765D07FD02 /* Metal.framework */; };
 		99709582C3F5C74A40808FFC /* projectMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAFB6E6B9D926A4DBC815C1A /* projectMacApp.swift */; };
 		9CA5FB9477567EDF98BF6BD7 /* AudioFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C50285D4AFC57F4FC97846D /* AudioFeed.swift */; };
 		9CAA0F29FF7C013D90CDE256 /* PresetMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF78C6F4BF9E74DF14EA2A10 /* PresetMenu.swift */; };
@@ -54,6 +56,7 @@
 		C41148EFF4BFE568CF2BB1CD /* ProjectMGLView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8678923C4766918FDA5E2909 /* ProjectMGLView.swift */; };
 		C4892C6EB0B0B26520D77C05 /* ProcessTapController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7291DF9CE47D314A3CE4ADA1 /* ProcessTapController.swift */; };
 		C825F0DCEFBF2937F764149F /* BpmDetectionOptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 797457B9B39A919A8D352322 /* BpmDetectionOptions.swift */; };
+		C8E838EE6C685AA0034D86C0 /* libSceneGL.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B443DD69B2D6026A4021CC8A /* libSceneGL.a */; };
 		CC945B35F6947B503B596A26 /* FourierFilterbank.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85176C961954F54AF11FBA3A /* FourierFilterbank.swift */; };
 		CF2AAFE62CFE0D7E27E91AA5 /* IOKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6DF85B162A2DFF0682861B20 /* IOKit.framework */; };
 		CFAF9D33751F458318BD2D1B /* VisualizerOverlays.swift in Sources */ = {isa = PBXBuildFile; fileRef = B13EB5C0E260289C8FD9C1BB /* VisualizerOverlays.swift */; };
@@ -64,10 +67,21 @@
 		FD0A36F04E22385288CE055B /* AudioErrorBannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54BC0553F5639006BC125F2D /* AudioErrorBannerView.swift */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		B224FBE568AE84EC174B4226 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5CB39DDE264A28DB725A253F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E2BB998196F5559248954DEE;
+			remoteInfo = SceneGL;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		0087FF4B86221E6F8C1AA3CE /* MetalPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalPresenter.swift; sourceTree = "<group>"; };
 		02D4743C31468CF32E5BF67D /* DominantColor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DominantColor.swift; sourceTree = "<group>"; };
 		085C6BAC7069D606D7818332 /* BpmDetection+Tuning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BpmDetection+Tuning.swift"; sourceTree = "<group>"; };
+		0A694D0E5C43B37D62DC6B05 /* SceneTexture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneTexture.swift; sourceTree = "<group>"; };
 		1285155A06E8113348983C75 /* SceneReducer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneReducer.swift; sourceTree = "<group>"; };
 		18897FE143A02E88846D5A2C /* SceneStreamBroadcaster.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneStreamBroadcaster.swift; sourceTree = "<group>"; };
 		1D089D810100847F45FFB3B2 /* ConfidenceLevel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfidenceLevel.swift; sourceTree = "<group>"; };
@@ -77,12 +91,12 @@
 		3152EFB16F06B9B5BB716208 /* LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE.txt; sourceTree = "<group>"; };
 		352B1F03A05CF0AD0825F07A /* projectMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = projectMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		3AB3F22010C317AB17582469 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		40140FC39EE937C5713006DA /* GLContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GLContext.swift; sourceTree = "<group>"; };
 		44BFB286460976943993D2E4 /* AutocorrelationFFT.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutocorrelationFFT.swift; sourceTree = "<group>"; };
 		47FEC038A85D2C9FAD751870 /* IOSurface.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = IOSurface.framework; path = System/Library/Frameworks/IOSurface.framework; sourceTree = SDKROOT; };
 		4BB0ED0F294D60A71CCA433D /* AudioAppMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioAppMonitor.swift; sourceTree = "<group>"; };
 		54BC0553F5639006BC125F2D /* AudioErrorBannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioErrorBannerView.swift; sourceTree = "<group>"; };
 		5A9B33401E546EFA6347A6D8 /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
-		5CBCBF4C40C684A60B163608 /* GLContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GLContext.swift; sourceTree = "<group>"; };
 		5E127A08007AF2E6F6FAAAFA /* projectMac.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = projectMac.entitlements; sourceTree = "<group>"; };
 		6C144A6AAD8646090830A8D1 /* ACFCombFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ACFCombFilter.swift; sourceTree = "<group>"; };
 		6D7271541879E967573FF868 /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
@@ -106,6 +120,7 @@
 		AF78C6F4BF9E74DF14EA2A10 /* PresetMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresetMenu.swift; sourceTree = "<group>"; };
 		AFB7C76485D87754950E3DFD /* CoreAudio.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreAudio.framework; path = System/Library/Frameworks/CoreAudio.framework; sourceTree = SDKROOT; };
 		B13EB5C0E260289C8FD9C1BB /* VisualizerOverlays.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisualizerOverlays.swift; sourceTree = "<group>"; };
+		B443DD69B2D6026A4021CC8A /* libSceneGL.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libSceneGL.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		B7586C03F8E60484DBB54590 /* AppSettingsKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettingsKeys.swift; sourceTree = "<group>"; };
 		BAF9D0BB5268928FE1A815AE /* BeatDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BeatDetector.swift; sourceTree = "<group>"; };
 		BFBA9F904AD2E8025ADCF297 /* BpmDetection+Estimation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BpmDetection+Estimation.swift"; sourceTree = "<group>"; };
@@ -128,10 +143,19 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		A2CCEFD743BBF8F170804250 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				952830666CD028828FC8479F /* Metal.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		B34C205B60741CC553901A23 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C8E838EE6C685AA0034D86C0 /* libSceneGL.a in Frameworks */,
 				0571F3BEFD95D867BC709D07 /* Metal.framework in Frameworks */,
 				B8A9D039219708B049953C8D /* QuartzCore.framework in Frameworks */,
 				897150830C331C6A0580CFF6 /* IOSurface.framework in Frameworks */,
@@ -216,6 +240,7 @@
 			children = (
 				E4BA27F06FFA7E05AA504064 /* Config */,
 				80989B30F70FF99C462CF683 /* projectMac */,
+				CA43EB567E7A8D0F50177BCC /* SceneGL */,
 				ACB5956E0F66E6CAD2A4AC67 /* Frameworks */,
 				F55ADC13C67AFAD02EBEC2D9 /* Products */,
 			);
@@ -251,6 +276,15 @@
 			path = SceneStream;
 			sourceTree = "<group>";
 		};
+		CA43EB567E7A8D0F50177BCC /* SceneGL */ = {
+			isa = PBXGroup;
+			children = (
+				40140FC39EE937C5713006DA /* GLContext.swift */,
+				0A694D0E5C43B37D62DC6B05 /* SceneTexture.swift */,
+			);
+			path = SceneGL;
+			sourceTree = "<group>";
+		};
 		E0687427DA5EE2E3054CE1A0 /* Audio */ = {
 			isa = PBXGroup;
 			children = (
@@ -279,7 +313,6 @@
 				54BC0553F5639006BC125F2D /* AudioErrorBannerView.swift */,
 				E0F176F34F3E92FE7A0041AC /* CursorAutoHider.swift */,
 				EEC64E855BEE28F22E040271 /* DebugOverlayView.swift */,
-				5CBCBF4C40C684A60B163608 /* GLContext.swift */,
 				F6126F54285C6AD0BC6A71D8 /* HDR.swift */,
 				C940D4086322443387255EB7 /* LoadingOverlayView.swift */,
 				0087FF4B86221E6F8C1AA3CE /* MetalPresenter.swift */,
@@ -304,6 +337,7 @@
 		F55ADC13C67AFAD02EBEC2D9 /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				B443DD69B2D6026A4021CC8A /* libSceneGL.a */,
 				352B1F03A05CF0AD0825F07A /* projectMac.app */,
 			);
 			name = Products;
@@ -324,6 +358,7 @@
 			buildRules = (
 			);
 			dependencies = (
+				147E43B340028DB964688C0C /* PBXTargetDependency */,
 			);
 			name = projectMac;
 			packageProductDependencies = (
@@ -331,6 +366,25 @@
 			productName = projectMac;
 			productReference = 352B1F03A05CF0AD0825F07A /* projectMac.app */;
 			productType = "com.apple.product-type.application";
+		};
+		E2BB998196F5559248954DEE /* SceneGL */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0AF2677AFC33187C7B0245EA /* Build configuration list for PBXNativeTarget "SceneGL" */;
+			buildPhases = (
+				1EBD95547E747B4D8592E742 /* Sources */,
+				6D519D792E9A85C9856B7AD1 /* Copy Swift Objective-C Interface Header */,
+				A2CCEFD743BBF8F170804250 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SceneGL;
+			packageProductDependencies = (
+			);
+			productName = SceneGL;
+			productReference = B443DD69B2D6026A4021CC8A /* libSceneGL.a */;
+			productType = "com.apple.product-type.library.static";
 		};
 /* End PBXNativeTarget section */
 
@@ -360,6 +414,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
+				E2BB998196F5559248954DEE /* SceneGL */,
 				E144E1C111B1544085E79C4A /* projectMac */,
 			);
 		};
@@ -400,9 +455,34 @@
 			shellPath = /bin/sh;
 			shellScript = "set -euo pipefail\nDEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}\"\nmkdir -p \"$DEST/Presets\" \"$DEST/Textures\"\nrsync -a --delete \"${SRCROOT}/projectMac/Resources/Presets/\" \"$DEST/Presets/\"\nrsync -a --delete \"${SRCROOT}/projectMac/Resources/Textures/\" \"$DEST/Textures/\"\n";
 		};
+		6D519D792E9A85C9856B7AD1 /* Copy Swift Objective-C Interface Header */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(DERIVED_SOURCES_DIR)/$(SWIFT_OBJC_INTERFACE_HEADER_NAME)",
+			);
+			name = "Copy Swift Objective-C Interface Header";
+			outputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/include/$(PRODUCT_MODULE_NAME)/$(SWIFT_OBJC_INTERFACE_HEADER_NAME)",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "ditto \"${SCRIPT_INPUT_FILE_0}\" \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		1EBD95547E747B4D8592E742 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8F4813752C32259DD131C7E5 /* GLContext.swift in Sources */,
+				5E82FA671BE36A4C641B3BD0 /* SceneTexture.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		4653C45383315CA74F7DB852 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -431,7 +511,6 @@
 				624780E650A39E063138FCAB /* DebugOverlayView.swift in Sources */,
 				C3A3EE0449703A722CF6B125 /* DominantColor.swift in Sources */,
 				CC945B35F6947B503B596A26 /* FourierFilterbank.swift in Sources */,
-				0E48E427659DC77ADE6A9C2A /* GLContext.swift in Sources */,
 				7099B4903B11C669E13B2BFF /* HDR.swift in Sources */,
 				2176C63DE83FF11C774324D3 /* LoadingOverlayView.swift in Sources */,
 				403D95D2B114A95851474E98 /* MetalPresenter.swift in Sources */,
@@ -456,7 +535,30 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		147E43B340028DB964688C0C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E2BB998196F5559248954DEE /* SceneGL */;
+			targetProxy = B224FBE568AE84EC174B4226 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		06D06405EDABD977460D909F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.projectmac.SceneGL;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
 		3238EDA3730C5467B34F94BE /* Release */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 2DA95975CE43223FEC0B5367 /* Signing.xcconfig */;
@@ -472,9 +574,20 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MARKETING_VERSION = 0.13.0;
+				OTHER_LDFLAGS = (
+					"-lprojectM-4",
+					"-lprojectM-4-playlist",
+					"-lEGL_angle",
+					"-lGLESv2_angle",
+					"-lANGLE",
+					"-lz",
+					"-lc++",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.projectmac.app;
 				PRODUCT_NAME = projectMac;
 				SDKROOT = macosx;
+				SWIFT_OBJC_BRIDGING_HEADER = "projectMac/Bridge/projectm-bridge.h";
 			};
 			name = Release;
 		};
@@ -493,9 +606,20 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MARKETING_VERSION = 0.13.0;
+				OTHER_LDFLAGS = (
+					"-lprojectM-4",
+					"-lprojectM-4-playlist",
+					"-lEGL_angle",
+					"-lGLESv2_angle",
+					"-lANGLE",
+					"-lz",
+					"-lc++",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.projectmac.app;
 				PRODUCT_NAME = projectMac;
 				SDKROOT = macosx;
+				SWIFT_OBJC_BRIDGING_HEADER = "projectMac/Bridge/projectm-bridge.h";
 			};
 			name = Debug;
 		};
@@ -558,20 +682,11 @@
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
-				OTHER_LDFLAGS = (
-					"-lprojectM-4",
-					"-lprojectM-4-playlist",
-					"-lEGL_angle",
-					"-lGLESv2_angle",
-					"-lANGLE",
-					"-lz",
-					"-lc++",
-				);
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROJECTM_PREFIX = /usr/local;
 				SDKROOT = macosx;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
-				SWIFT_OBJC_BRIDGING_HEADER = "projectMac/Bridge/projectm-bridge.h";
+				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/SceneGL/CANGLE";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 6.0;
 			};
@@ -629,28 +744,43 @@
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
-				OTHER_LDFLAGS = (
-					"-lprojectM-4",
-					"-lprojectM-4-playlist",
-					"-lEGL_angle",
-					"-lGLESv2_angle",
-					"-lANGLE",
-					"-lz",
-					"-lc++",
-				);
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROJECTM_PREFIX = /usr/local;
 				SDKROOT = macosx;
 				SWIFT_COMPILATION_MODE = wholemodule;
-				SWIFT_OBJC_BRIDGING_HEADER = "projectMac/Bridge/projectm-bridge.h";
+				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/SceneGL/CANGLE";
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 6.0;
 			};
 			name = Release;
 		};
+		9D397C094D565EA7B9AE7E40 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.projectmac.SceneGL;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		0AF2677AFC33187C7B0245EA /* Build configuration list for PBXNativeTarget "SceneGL" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9D397C094D565EA7B9AE7E40 /* Debug */,
+				06D06405EDABD977460D909F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		23ECDB1130DACF97786D911D /* Build configuration list for PBXProject "projectMac" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

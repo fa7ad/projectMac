@@ -11,20 +11,25 @@ settings:
     PROJECTM_PREFIX: /usr/local
     HEADER_SEARCH_PATHS: $(PROJECTM_PREFIX)/include
     LIBRARY_SEARCH_PATHS: $(PROJECTM_PREFIX)/lib
-    OTHER_LDFLAGS:
-      - -lprojectM-4
-      - -lprojectM-4-playlist
-      # ANGLE (OpenGL ES on Metal), static; zlib is the system's
-      - -lEGL_angle
-      - -lGLESv2_angle
-      - -lANGLE
-      - -lz
-      - -lc++
-    SWIFT_OBJC_BRIDGING_HEADER: projectMac/Bridge/projectm-bridge.h
+    # SceneGL's CANGLE module map (ANGLE's headers); the app needs it to load SceneGL's module.
+    SWIFT_INCLUDE_PATHS: $(SRCROOT)/SceneGL/CANGLE
     ENABLE_APP_SANDBOX: NO
     ENABLE_HARDENED_RUNTIME: YES
 
 targets:
+  # Every GL/EGL call (ANGLE), in a module whose Swift never sees Apple's OpenGL headers
+  # (AppKit pulls those into the app target). Linked statically into the app.
+  SceneGL:
+    type: library.static
+    platform: macOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: SceneGL
+        excludes:
+          - CANGLE/**
+    dependencies:
+      - sdk: Metal.framework
+
   projectMac:
     type: application
     platform: macOS
@@ -66,10 +71,21 @@ targets:
         MARKETING_VERSION: "0.13.0"
         CURRENT_PROJECT_VERSION: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_OBJC_BRIDGING_HEADER: projectMac/Bridge/projectm-bridge.h
+        OTHER_LDFLAGS:
+          - -lprojectM-4
+          - -lprojectM-4-playlist
+          # ANGLE (OpenGL ES on Metal), static, used by SceneGL; zlib is the system's
+          - -lEGL_angle
+          - -lGLESv2_angle
+          - -lANGLE
+          - -lz
+          - -lc++
     configFiles:
       Debug: Config/Signing.xcconfig
       Release: Config/Signing.xcconfig
     dependencies:
+      - target: SceneGL
       - sdk: Metal.framework
       - sdk: QuartzCore.framework
       - sdk: IOSurface.framework

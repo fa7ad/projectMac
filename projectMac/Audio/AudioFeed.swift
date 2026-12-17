@@ -2,7 +2,7 @@ import Foundation
 import Synchronization
 
 /// Lock-free SPSC ring buffer bridging the CoreAudio HAL I/O thread (producer, `write`)
-/// to the CVDisplayLink render thread (consumer, `drainInto`).
+/// to the render thread (consumer, `drainInto`).
 ///
 /// Each side writes only its own index: loads that one relaxed, the peer's with acquire,
 /// and publishes its own with release, so the samples an index exposes are visible before

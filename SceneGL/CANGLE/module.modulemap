@@ -1,0 +1,7 @@
+// ANGLE's EGL and OpenGL ES 3 headers (from $PROJECTM_PREFIX/include, see scripts/deps.sh),
+// for SceneGL only. A module of its own so SceneGL's Swift never sees Apple's OpenGL headers,
+// which AppKit/QuartzCore/CoreVideo pull into any target that imports them.
+module CANGLE [system] {
+    header "angle.h"
+    export *
+}

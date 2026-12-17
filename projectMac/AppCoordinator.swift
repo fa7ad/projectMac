@@ -108,6 +108,7 @@ final class AppCoordinator {
     }
 
     /// Quits and starts a fresh copy once this process has exited (for launch-only settings).
+    @MainActor
     func relaunch() {
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/bin/sh")

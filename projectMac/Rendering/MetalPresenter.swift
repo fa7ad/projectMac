@@ -1,6 +1,7 @@
 import AppKit
 import Metal
 import QuartzCore
+import SceneGL
 
 /// Puts the scene texture on screen: draws a crop of it into a window's `CAMetalLayer` (the
 /// main window, each mirror and span slice), boosting highlights when HDR is on. Render thread
@@ -77,7 +78,8 @@ final class MetalPresenter: @unchecked Sendable {
         }
     }
 
-    /// Keeps a layer's drawable at its view's backing size. Main thread.
+    /// Keeps a layer's drawable at its view's backing size.
+    @MainActor
     static func resize(_ layer: CAMetalLayer, for view: NSView) {
         layer.contentsScale = view.window?.backingScaleFactor ?? layer.contentsScale
         let backing = view.convertToBacking(view.bounds).size

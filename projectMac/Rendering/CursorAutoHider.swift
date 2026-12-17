@@ -23,8 +23,10 @@ final class CursorAutoHider {
         guard defaults.bool(forKey: AppSettingsKeys.hideIdleCursor) else { return }
         let delay = max(0.5, defaults.double(forKey: AppSettingsKeys.hideCursorDelay))
         timer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak view] _ in
-            guard let window = view?.window, window.isVisualizerFullscreen else { return }
-            NSCursor.setHiddenUntilMouseMoves(true)
+            MainActor.assumeIsolated { // scheduled on the main run loop
+                guard let window = view?.window, window.isVisualizerFullscreen else { return }
+                NSCursor.setHiddenUntilMouseMoves(true)
+            }
         }
     }
 }

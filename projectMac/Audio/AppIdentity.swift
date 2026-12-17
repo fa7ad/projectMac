@@ -51,7 +51,7 @@ struct AppIdentity {
     private static func executablePath(pid: pid_t) -> String? {
         var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
         guard proc_pidpath(pid, &buffer, UInt32(MAXPATHLEN)) > 0 else { return nil }
-        let path = String(cString: buffer)
+        let path = buffer.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
         return path.isEmpty ? nil : path
     }
 

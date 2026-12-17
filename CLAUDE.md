@@ -108,12 +108,19 @@ Three threads touch shared state, each with different rules:
 
 - **Main thread (SwiftUI/AppKit)**: menu commands, `@Observable` state updates,
   `AppCoordinator`, settings changes.
-- **CVDisplayLink thread** (private, high-priority, driven by `ProjectMGLView`): calls
+- **Render thread** (`ProjectMGLView.startDisplayLink`: its own high-priority thread and run
+  loop running a *screen's* `CADisplayLink`, `NSScreen.displayLink(target:selector:)`; a
+  view's link can stop while the view is covered, and the borderless cover covers the main
+  window, so that would freeze every window): calls
   `AudioFeed.drainInto()` then `projectm_opengl_render_frame_fbo()`, then presents the
   frame with Metal. Every GL call, on any thread, goes inside `GLContext.withCurrent`: an
   EGL context can be current on only one thread at a time (unlike CGL), so that makes it
   current, holds the context's lock, and releases it again. It must never touch
   AppKit/SwiftUI directly (hence `DispatchQueue.main.async` when updating `RenderStats`).
+  `renderFrame` and its helpers are `nonisolated`, and the view state they share is
+  `nonisolated(unsafe)` (safe by construction, see the comment on `ProjectMGLView`): the link
+  calls an `@objc` selector, and Swift checks at runtime that a main-actor method really runs
+  on main, so they can't stay main-actor isolated.
 - **CoreAudio HAL I/O thread** (real-time, in `ProcessTapController`'s IOProc callback):
   zero allocations, zero Objective-C messaging, zero locks/blocking. Samples are written
   into `AudioFeed`'s lock-free SPSC ring buffer (single-producer: IOProc; single-consumer:
@@ -124,15 +131,14 @@ Any change touching audio capture or rendering needs to respect which thread it 
 ### Core flow
 
 ```
-CoreAudio HAL I/O thread (process tap) → AudioFeed ring buffer → CVDisplayLink render
-thread → projectm_pcm_add_float → projectm_opengl_render_frame_fbo (GL ES via ANGLE, into
+CoreAudio HAL I/O thread (process tap) → AudioFeed ring buffer → render thread → projectm_pcm_add_float → projectm_opengl_render_frame_fbo (GL ES via ANGLE, into
 the scene texture) → MTLSharedEvent handoff (GPU-side) → MetalPresenter (one Metal command
 buffer: the main window and every mirror)
 ```
 
 `PresetManager` calls (`nextPreset`/`prevPreset`/etc.) run inside the same
 `GLContext.withCurrent` the render loop uses, since they can trigger preset loads that
-touch GL resources; this avoids racing the render on the CVDisplayLink thread. Playlist
+touch GL resources; this avoids racing the render on the render thread. Playlist
 calls must only happen on the main thread.
 
 ### Key types and where state lives
@@ -153,7 +159,19 @@ calls must only happen on the main thread.
   tabbing, so no second `ProjectMGLView` can make a second projectM (mirror windows are not
   `ProjectMGLView`s and only present its texture).
 
-- **`GLContext` + `SceneTexture`** (`Rendering/GLContext.swift`): the one OpenGL ES 3.0
+- **`SceneGL` module** (`SceneGL/`, a static library target in `project.yml`, linked into the
+  app): *every* GL and EGL call lives here, and nowhere in the app target. AppKit, QuartzCore
+  and CoreVideo pull Apple's deprecated OpenGL headers into any target that imports them,
+  and since the whole target shares one Clang context (the bridging header), Clang merges
+  those declarations with ANGLE's: the calls still link to ANGLE, but they carry Apple's
+  deprecation and its view of the API. SceneGL imports only `Foundation`, `Metal`, `os` and
+  `CANGLE` (`SceneGL/CANGLE/module.modulemap` over ANGLE's EGL/GLES3 headers, with the
+  extension prototypes on), `internal`ly, and its public API uses Swift types only, so the
+  app needs no GL headers at all. Never import AppKit, QuartzCore or CoreVideo in it. Meant
+  to be shared with the iOS app. It holds `GLContext`, `SceneTexture` (incl. `upload` for
+  the test pattern) and `SceneSampler` (the 32×32 OSC readback).
+
+- **`GLContext` + `SceneTexture`** (`SceneGL/`): the one OpenGL ES 3.0
   context, ANGLE on its Metal backend, with *no window surface* (surfaceless). Its Metal
   device is ANGLE's (queried via `EGL_ANGLE_device_metal`). `SceneTexture` is a Metal
   texture (`rgba8Unorm`, private) that GL also sees, through an EGLImage
@@ -183,13 +201,13 @@ calls must only happen on the main thread.
 - **`ProjectMGLView`** (`Rendering/ProjectMGLView.swift`): a layer-backed `NSView` (its
   layer is a `CAMetalLayer`) owning the `GLContext`, the `projectm_handle` (created with
   `projectm_create_with_opengl_load_proc` and `eglGetProcAddress`), the scene texture, the
-  `CVDisplayLink`, and input handling: keyboard
+  display link, and input handling: keyboard
   shortcuts (`N`/`P`/`R`/`F`/`D`/`Q`/arrows/Escape, handled by the shared
   `handleVisualizerKey` in `Rendering/VisualizerKeys.swift`, which mirror windows call too) plus
   double-click to toggle fullscreen. Wrapped for SwiftUI via
   `ProjectMViewRepresentable`. `projectm_set_fps` is set once to a fixed `60` at
   creation, it's purely informational (fed to presets for their own calculations) and
-  doesn't throttle the actual render cadence, which `CVDisplayLink` drives at the
+  doesn't throttle the actual render cadence, which the display link drives at the
   display's native rate regardless.
 
 - **Scene texture + `MirrorController`** (`Rendering/`): `ProjectMGLView` renders projectM
@@ -315,11 +333,13 @@ calls must only happen on the main thread.
   Registered via `UserDefaults.standard.register(defaults:)` in `projectMacApp.init()`.
 
 - **`Bridge/projectm-bridge.h`**: the C bridging header importing libprojectM's C API
-  (`core.h`, `render_opengl.h`, `audio.h`, `parameters.h`, `playlist.h`) plus ANGLE's
-  EGL and OpenGL ES 3 headers (with `EGL_EGLEXT_PROTOTYPES`/`GL_GLEXT_PROTOTYPES`, for the
-  ANGLE and EGLImage extensions). This is how Swift calls libprojectM and GL directly with
-  no Obj-C++ shim. `project.yml` links ANGLE (`-lEGL_angle -lGLESv2_angle -lANGLE -lz`) and
-  Metal, QuartzCore, IOSurface and IOKit; not OpenGL.framework.
+  (`core.h`, `render_opengl.h`, `audio.h`, `parameters.h`, `playlist.h`), which include no
+  GL headers; deliberately no GL here (see `SceneGL`). This is how Swift calls libprojectM
+  directly with no Obj-C++ shim. The app target (not the project level, which SceneGL
+  inherits) sets the bridging header and links projectM and ANGLE
+  (`-lEGL_angle -lGLESv2_angle -lANGLE -lz`) plus Metal, QuartzCore, IOSurface and IOKit;
+  not OpenGL.framework. `SWIFT_INCLUDE_PATHS` (project level) points at `SceneGL/CANGLE`
+  for both targets.
 
 - **`SceneStream/`** (`BeatDetector.swift`, `VisualOnsetDetector.swift`,
   `AudioBandAnalyzer.swift`, `DominantColor.swift`, `SceneReducer.swift`,
@@ -355,9 +375,9 @@ calls must only happen on the main thread.
     The render thread hands each frame's drained PCM to `SceneReducer.pushAudio`, which
     is never dropped (unlike `processFrame`) and is reset via `resetAudio()` when
     broadcasting is re-enabled.
-  - `ProjectMGLView.readFramebufferPixels()` is the only GL-bound step
-    (`glBlitFramebuffer` + `glReadPixels` into the 32×32 `sceneSampleFramebuffer`) and
-    (plus copying the frame's PCM) is all that still runs on the CVDisplayLink thread; everything downstream of that
+  - `SceneSampler.read` (SceneGL, called from `ProjectMGLView.renderFrame`) is the only GL-bound step
+    (`glBlitFramebuffer` + `glReadPixels` into its 32×32 target) and
+    (plus copying the frame's PCM) is all that still runs on the render thread; everything downstream of that
     raw pixel array — black-level exclusion, k-means, frame-diff, phase, FFT band
     split, OSC send — runs on `SceneReducer`'s own dedicated serial background queue,
     off the render thread entirely. `renderFrame` hands the pixel array to

@@ -155,9 +155,10 @@ gitignored, so your team ID stays off the repo.
 
 ## Architecture
 
-Audio flows: CoreAudio HAL I/O thread (process tap) to lock-free ring buffer to CVDisplayLink
-render thread to `projectm_pcm_add_float`. The render loop and any preset/settings changes
-share a GL context lock, so they do not run concurrently.
+Audio flows: CoreAudio HAL I/O thread (process tap) to lock-free ring buffer to the render
+thread (a display link on its own thread) to `projectm_pcm_add_float`. projectM renders
+through OpenGL ES on ANGLE's Metal backend, and Metal puts the frame on screen. The render
+loop and any preset/settings changes share the GL context, so they do not run concurrently.
 
 When the scene stream is on, the render thread does only the minimal GL-bound
 framebuffer readback each frame; every reduction downstream of that (dominant-color

@@ -1,57 +1,57 @@
 import AppKit
-import CoreVideo
 import Metal
 import QuartzCore
+import SceneGL
 import Synchronization
 import os
 
 /// The main visualizer view. projectM renders through OpenGL ES (ANGLE on Metal, `GLContext`)
 /// into `scene`, a Metal texture; `MetalPresenter` then draws it into this view's
-/// `CAMetalLayer` and every mirror's, on the CVDisplayLink thread.
+/// `CAMetalLayer` and every mirror's, on the render thread.
+///
+/// The render thread is its own thread running a display link (`startDisplayLink`); it calls
+/// `renderFrame`. Everything marked `nonisolated(unsafe)` below is shared with it: safe by
+/// construction (set up before the link starts, or only touched inside `gl.withCurrent`, or
+/// render thread only), not by isolation.
 final class ProjectMGLView: NSView {
 
-    // Touched from both the main and CVDisplayLink threads; safe by construction (the
-    // display link's lifecycle), not by isolation.
-    private var displayLink: CVDisplayLink?
-    private var pm: projectm_handle?
-    private(set) var gl: GLContext?
-    private(set) var presenter: MetalPresenter?
-    private let metalLayer = CAMetalLayer()
+    private var displayLink: CADisplayLink?
+    nonisolated(unsafe) private var pm: projectm_handle?
+    nonisolated(unsafe) private(set) var gl: GLContext?
+    nonisolated(unsafe) private(set) var presenter: MetalPresenter?
+    nonisolated(unsafe) private let metalLayer = CAMetalLayer() // the render thread only asks it for drawables
 
     /// Set by `ProjectMViewRepresentable.makeNSView` before the view reaches a window, so
     /// non-nil by the time anything here can fire.
-    var coordinator: AppCoordinator!
+    nonisolated(unsafe) var coordinator: AppCoordinator!
 
     private let logger = Logger(subsystem: "com.projectmac.app", category: "ProjectMGLView")
 
-    // CVDisplayLink thread only: FPS counting, and the audio peak between FPS samples.
-    private var frameCount = 0
-    private var lastFPSSampleTime = CFAbsoluteTimeGetCurrent()
-    private var peakSinceLastSample: Float = 0
+    // Render thread only: FPS counting, and the audio peak between FPS samples.
+    nonisolated(unsafe) private var frameCount = 0
+    nonisolated(unsafe) private var lastFPSSampleTime = CFAbsoluteTimeGetCurrent()
+    nonisolated(unsafe) private var peakSinceLastSample: Float = 0
 
-    // CVDisplayLink thread only: lets a broadcast re-enable reset the audio analyzers,
+    // Render thread only: lets a broadcast re-enable reset the audio analyzers,
     // whose sample-counted windows would otherwise span the gap.
-    private var wasBroadcasting = false
+    nonisolated(unsafe) private var wasBroadcasting = false
 
-    // Widened from 8 so k-means (DominantColor) has enough texels to resolve clusters.
-    private let colorSampleSize: GLsizei = 32
-    // Offscreen target `readFramebufferPixels` blits the whole frame down into,
-    // so the average represents the entire scene rather than one small patch of it.
-    private var sceneSampleFramebuffer: GLuint = 0
-    private var sceneSampleRenderbuffer: GLuint = 0
+    // The whole scene scaled down for OSC colour analysis; 32×32 (widened from 8) so k-means
+    // (DominantColor) has enough texels to resolve clusters.
+    nonisolated(unsafe) private var sampler: SceneSampler?
 
     // projectM renders into this rather than a window, so every window (this one, mirrors,
     // span slices) can draw it. Sized by `updateWindowSize`; replaced and read only inside
     // `gl.withCurrent`.
-    private var scene: SceneTexture?
+    nonisolated(unsafe) private var scene: SceneTexture?
     // The last frame's presentation, for a resize to wait on before dropping `scene`.
-    private var lastCommandBuffer: MTLCommandBuffer?
+    nonisolated(unsafe) private var lastCommandBuffer: MTLCommandBuffer?
     // GPU-side handoff of `scene` between ANGLE's queue and the presenter's, per frame: GL
     // signals `frameValue + 1` when the scene is drawn, Metal waits for it and signals
     // `frameValue + 2` when done reading, which the next frame's GL waits for. Render thread.
-    private var sceneEvent: MTLSharedEvent?
-    private var frameValue: UInt64 = 0
-    private var metalDoneValue: UInt64? // only set once a frame's command buffer is committed
+    nonisolated(unsafe) private var sceneEvent: MTLSharedEvent?
+    nonisolated(unsafe) private var frameValue: UInt64 = 0
+    nonisolated(unsafe) private var metalDoneValue: UInt64? // only set once a frame's command buffer is committed
     private var didSetUp = false
     private var didApplyLaunchFullscreen = false
     private var projectMSize = (0, 0) // what projectM was last told, to skip redundant resizes
@@ -84,14 +84,12 @@ final class ProjectMGLView: NSView {
         MetalPresenter.resize(metalLayer, for: self)
 
         gl.withCurrent {
-            setupSceneSampleTarget()
-            pm = projectm_create_with_opengl_load_proc({ name, _ in
-                name.flatMap { eglGetProcAddress($0) }.map { unsafeBitCast($0, to: UnsafeMutableRawPointer.self) }
-            }, nil)
+            sampler = SceneSampler(size: 32)
+            pm = projectm_create_with_opengl_load_proc(GLContext.loadProc, nil)
             updateWindowSize()
         }
         if let pm {
-            // Informational only, for presets' own calculations; CVDisplayLink drives the
+            // Informational only, for presets' own calculations; the display link drives the
             // real cadence at the display's native rate.
             projectm_set_fps(pm, 60)
             logger.debug("projectm_pcm_get_max_samples() = \(projectm_pcm_get_max_samples())")
@@ -103,8 +101,10 @@ final class ProjectMGLView: NSView {
         coordinator.mirrorController.attach(mainView: self)
         // Settings writes UserDefaults directly; re-size the scene when the scale changes.
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
-            guard let self, self.renderScale != self.appliedRenderScale else { return }
-            self.reshape()
+            MainActor.assumeIsolated {
+                guard let self, self.renderScale != self.appliedRenderScale else { return }
+                self.reshape()
+            }
         }
         if HDR.isActive {
             // Polled: covers the window (or a mirror) moving to another display.
@@ -181,13 +181,12 @@ final class ProjectMGLView: NSView {
         let mirrors = coordinator.mirrorController
         let cover = mirrors.coverFactor(width: backing.width, height: backing.height)
         let base = mirrors.spanCanvas ?? (width: Int(backing.width * cover), height: Int(backing.height * cover))
-        var maxSide: GLint = 0
-        glGetIntegerv(GLenum(GL_MAX_TEXTURE_SIZE), &maxSide) // 200% of a big display can exceed it
+        let maxSide = gl.maxTextureSize // 200% of a big display can exceed it
         // Shrink both sides by the same factor if the larger exceeds the texture limit (keeps the aspect).
         let fit = min(1, Double(maxSide) / (Double(max(base.width, base.height)) * scale))
         let w = max(1, Int(Double(base.width) * scale * fit))
         let h = max(1, Int(Double(base.height) * scale * fit))
-        if scene?.width != GLsizei(w) || scene?.height != GLsizei(h) {
+        if scene?.width != w || scene?.height != h {
             lastCommandBuffer?.waitUntilCompleted() // Metal may still be reading the old one
             scene = SceneTexture(gl: gl, width: w, height: h)
             patternSize = (0, 0)
@@ -205,17 +204,33 @@ final class ProjectMGLView: NSView {
         return v > 0 ? min(v, 2) : 1
     }
 
+    /// A screen's display link, not this view's: a view's can stop while the view is covered,
+    /// and in borderless fullscreen the main window sits under the cover, which would freeze
+    /// every window. It runs on its own high-priority thread and run loop, so main-thread work
+    /// can't hold frames up.
     private func startDisplayLink() {
-        CVDisplayLinkCreateWithActiveCGDisplays(&displayLink)
-        guard let dl = displayLink else { return }
-        CVDisplayLinkSetOutputCallback(dl, { _, _, _, _, _, ctx -> CVReturn in
-            Unmanaged<ProjectMGLView>.fromOpaque(ctx!).takeUnretainedValue().renderFrame()
-            return kCVReturnSuccess
-        }, Unmanaged.passUnretained(self).toOpaque())
-        CVDisplayLinkStart(dl)
+        guard let screen = window?.screen ?? NSScreen.main else { return }
+        let link = screen.displayLink(target: RenderTick(self), selector: #selector(RenderTick.tick))
+        displayLink = link
+        nonisolated(unsafe) let unsafeLink = link // handed to the render thread, which owns it from here
+        let thread = Thread {
+            unsafeLink.add(to: .current, forMode: .common)
+            RunLoop.current.run() // returns once the link is invalidated (deinit)
+        }
+        thread.name = "projectMac render"
+        thread.qualityOfService = .userInteractive
+        thread.start()
     }
 
-    private func renderFrame() {
+    /// The display link's target. The link retains its target, so this holds the view weakly.
+    private final class RenderTick: NSObject {
+        nonisolated(unsafe) weak var view: ProjectMGLView?
+        init(_ view: ProjectMGLView) { self.view = view }
+        @objc func tick(_ link: CADisplayLink) { view?.renderFrame() }
+    }
+
+    /// Render thread.
+    nonisolated private func renderFrame() {
         guard let gl, let presenter, let pm else { return }
         gl.withCurrent {
             guard let scene, let sceneEvent else { return }
@@ -253,8 +268,8 @@ final class ProjectMGLView: NSView {
                 patternSize = (0, 0)
                 projectm_opengl_render_frame_fbo(pm, scene.framebuffer)
             }
-            if broadcastEnabled {
-                coordinator.sceneReducer.processFrame(pixels: readFramebufferPixels(scene), gridSize: Int(colorSampleSize))
+            if broadcastEnabled, let sampler {
+                coordinator.sceneReducer.processFrame(pixels: sampler.read(scene), gridSize: sampler.size)
             }
             let (glDone, metalDone) = (frameValue + 1, frameValue + 2)
             frameValue += 2
@@ -274,54 +289,17 @@ final class ProjectMGLView: NSView {
         }
     }
 
-    private var patternSize: (width: GLsizei, height: GLsizei) = (0, 0)
+    nonisolated(unsafe) private var patternSize = (width: 0, height: 0) // inside `gl.withCurrent`
 
     /// Puts `SpanTestPattern` on the scene texture instead of rendering the preset. The
     /// texture only needs writing when the pattern is first shown or the scene is resized.
-    private func drawTestPattern(_ scene: SceneTexture) {
+    nonisolated private func drawTestPattern(_ scene: SceneTexture) {
         guard patternSize != (scene.width, scene.height) else { return }
         patternSize = (scene.width, scene.height)
-        let pixels = SpanTestPattern.rgba(width: Int(scene.width), height: Int(scene.height))
-        glBindTexture(GLenum(GL_TEXTURE_2D), scene.texture)
-        glTexSubImage2D(GLenum(GL_TEXTURE_2D), 0, 0, 0, scene.width, scene.height,
-                        GLenum(GL_RGBA), GLenum(GL_UNSIGNED_BYTE), pixels)
-        glBindTexture(GLenum(GL_TEXTURE_2D), 0)
+        scene.upload(SpanTestPattern.rgba(width: scene.width, height: scene.height))
     }
 
-    /// Allocates the fixed-size offscreen target `readFramebufferPixels` blits into.
-    /// Sized once — `glBlitFramebuffer` rescales into it regardless of source size.
-    private func setupSceneSampleTarget() {
-        glGenRenderbuffers(1, &sceneSampleRenderbuffer)
-        glBindRenderbuffer(GLenum(GL_RENDERBUFFER), sceneSampleRenderbuffer)
-        glRenderbufferStorage(GLenum(GL_RENDERBUFFER), GLenum(GL_RGBA8), colorSampleSize, colorSampleSize)
-
-        glGenFramebuffers(1, &sceneSampleFramebuffer)
-        glBindFramebuffer(GLenum(GL_FRAMEBUFFER), sceneSampleFramebuffer)
-        glFramebufferRenderbuffer(GLenum(GL_FRAMEBUFFER), GLenum(GL_COLOR_ATTACHMENT0), GLenum(GL_RENDERBUFFER), sceneSampleRenderbuffer)
-        glBindFramebuffer(GLenum(GL_FRAMEBUFFER), 0)
-    }
-
-    /// Downsamples the whole scene into `sceneSampleFramebuffer` and reads it back as a raw
-    /// RGBA8 texel array. The one GL-bound step that can't move off the render thread; inside
-    /// `gl.withCurrent`.
-    private func readFramebufferPixels(_ scene: SceneTexture) -> [UInt8] {
-        glBindFramebuffer(GLenum(GL_READ_FRAMEBUFFER), scene.framebuffer)
-        glBindFramebuffer(GLenum(GL_DRAW_FRAMEBUFFER), sceneSampleFramebuffer)
-        glBlitFramebuffer(
-            0, 0, scene.width, scene.height,
-            0, 0, colorSampleSize, colorSampleSize,
-            GLbitfield(GL_COLOR_BUFFER_BIT), GLenum(GL_LINEAR)
-        )
-
-        var pixels = [UInt8](repeating: 0, count: Int(colorSampleSize * colorSampleSize) * 4)
-        glBindFramebuffer(GLenum(GL_READ_FRAMEBUFFER), sceneSampleFramebuffer)
-        glReadPixels(0, 0, colorSampleSize, colorSampleSize, GLenum(GL_RGBA), GLenum(GL_UNSIGNED_BYTE), &pixels)
-        glBindFramebuffer(GLenum(GL_FRAMEBUFFER), 0)
-
-        return pixels
-    }
-
-    private func sampleFPS() -> Int? {
+    nonisolated private func sampleFPS() -> Int? {
         frameCount += 1
         let now = CFAbsoluteTimeGetCurrent()
         let elapsed = now - lastFPSSampleTime
@@ -334,12 +312,12 @@ final class ProjectMGLView: NSView {
 
     override func viewDidHide() {
         super.viewDidHide()
-        if let dl = displayLink { CVDisplayLinkStop(dl) }
+        displayLink?.isPaused = true
     }
 
     override func viewDidUnhide() {
         super.viewDidUnhide()
-        if let dl = displayLink { CVDisplayLinkStart(dl) }
+        displayLink?.isPaused = false
     }
 
     private let cursorHider = CursorAutoHider()
@@ -373,7 +351,7 @@ final class ProjectMGLView: NSView {
     /// release off the main thread hops here first; the view outlives the body either way,
     /// so the display link always stops before dealloc.
     isolated deinit {
-        if let dl = displayLink { CVDisplayLinkStop(dl) }
+        displayLink?.invalidate() // also ends the render thread's run loop
         coordinator.stop()
         gl?.withCurrent {
             if let pm { projectm_destroy(pm) }

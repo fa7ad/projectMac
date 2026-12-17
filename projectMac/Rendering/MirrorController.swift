@@ -1,6 +1,7 @@
 import AppKit
 import Metal
 import QuartzCore
+import SceneGL
 import SwiftUI
 import Synchronization
 
@@ -22,7 +23,7 @@ struct SceneRegion: Sendable {
     /// Pixel rectangle of a `sw`×`sh` scene to draw into a `dw`×`dh` destination: this
     /// region, centre-cropped to the destination's aspect ratio (aspect-fill).
     func fillRect(scene sw: Double, _ sh: Double, dest dw: Double, _ dh: Double)
-        -> (x0: GLint, y0: GLint, x1: GLint, y1: GLint) {
+        -> (x0: Int, y0: Int, x1: Int, y1: Int) {
         var (a0, b0, a1, b1) = (x0 * sw, y0 * sh, x1 * sw, y1 * sh)
         let (rw, rh) = (a1 - a0, b1 - b0)
         if rw * dh > dw * rh { // region wider than destination: crop the sides
@@ -32,7 +33,19 @@ struct SceneRegion: Sendable {
             let mid = (b0 + b1) / 2, half = rw * dh / dw / 2
             (b0, b1) = (mid - half, mid + half)
         }
-        return (GLint(a0.rounded()), GLint(b0.rounded()), GLint(a1.rounded()), GLint(b1.rounded()))
+        return (Int(a0.rounded()), Int(b0.rounded()), Int(a1.rounded()), Int(b1.rounded()))
+    }
+}
+
+/// Runs `body` on the main queue the first time `object` posts `name`, then stops observing.
+@MainActor
+private func observeOnce(_ name: Notification.Name, of object: AnyObject,
+                         _ body: @escaping @MainActor @Sendable () -> Void) {
+    final class Token: @unchecked Sendable { var value: NSObjectProtocol? } // set before it can fire
+    let token = Token()
+    token.value = NotificationCenter.default.addObserver(forName: name, object: object, queue: .main) { _ in
+        if let value = token.value { NotificationCenter.default.removeObserver(value) }
+        MainActor.assumeIsolated(body)
     }
 }
 
@@ -41,7 +54,7 @@ struct SceneRegion: Sendable {
 /// layer that `MetalPresenter` draws `ProjectMGLView`'s scene texture into. The scene is
 /// rendered once; every mirror aspect-fills it, so presets, audio and OSC stay single.
 ///
-/// Main thread: window lifecycle. CVDisplayLink thread: `present`, which only takes a
+/// Main thread: window lifecycle. Render thread: `present`, which only takes a
 /// snapshot of `windows` and each mirror's region.
 final class MirrorController: @unchecked Sendable {
     private let windows = Mutex<[MirrorWindow]>([])
@@ -88,9 +101,12 @@ final class MirrorController: @unchecked Sendable {
                 self?.syncMirrorFullscreen()
             }
         }
-        NotificationCenter.default.addObserver(forName: NSWindow.didChangeScreenNotification, object: nil, queue: nil) { [weak self] n in
-            let isMain = (n.object as? NSWindow) === self?.mainView?.window
-            if isMain { DispatchQueue.main.async { self?.relayoutSpan() } }
+        NotificationCenter.default.addObserver(forName: NSWindow.didChangeScreenNotification, object: nil, queue: .main) { [weak self] n in
+            let changed = n.object.map { ObjectIdentifier($0 as AnyObject) }
+            MainActor.assumeIsolated {
+                let isMain = changed != nil && changed == self?.mainView?.window.map(ObjectIdentifier.init)
+                if isMain { DispatchQueue.main.async { self?.relayoutSpan() } }
+            }
         }
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.saveMirrors() }
@@ -230,13 +246,9 @@ final class MirrorController: @unchecked Sendable {
         let wantBorderless = mainWantsBorderless
         if wantBorderless, main.styleMask.contains(.fullScreen) {
             isLeavingMainNativeFullscreen = true
-            var token: NSObjectProtocol?
-            token = NotificationCenter.default.addObserver(forName: NSWindow.didExitFullScreenNotification, object: main, queue: .main) { [weak self] _ in
-                if let token { NotificationCenter.default.removeObserver(token) }
-                MainActor.assumeIsolated {
-                    self?.isLeavingMainNativeFullscreen = false
-                    self?.toggleMainFullscreen() // not native any more, so this opens the cover
-                }
+            observeOnce(NSWindow.didExitFullScreenNotification, of: main) { [weak self] in
+                self?.isLeavingMainNativeFullscreen = false
+                self?.toggleMainFullscreen() // not native any more, so this opens the cover
             }
             main.toggleFullScreen(nil)
         } else if !wantBorderless, mainCover != nil {
@@ -442,20 +454,22 @@ final class MirrorController: @unchecked Sendable {
         NotificationCenter.default.addObserver(
             forName: NSWindow.willCloseNotification, object: mirror, queue: .main
         ) { [weak self, weak mirror] _ in
-            guard let self else { return }
-            self.windows.withLock { list in list.removeAll { $0 === mirror } }
-            self.mainView?.reshape() // the scene may no longer need to cover it
-            self.spanWindows.removeAll { $0.window === mirror }
-            if mirror?.isMainCover == true {
-                self.mainCover = nil
-            } else if self.isSpanning, !self.isReleasingSpanWindows, let key = mirror?.screen?.spanKey {
-                self.spanDeclined.insert(key) // closed on purpose: don't make another there
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.windows.withLock { list in list.removeAll { $0 === mirror } }
+                self.mainView?.reshape() // the scene may no longer need to cover it
+                self.spanWindows.removeAll { $0.window === mirror }
+                if mirror?.isMainCover == true {
+                    self.mainCover = nil
+                } else if self.isSpanning, !self.isReleasingSpanWindows, let key = mirror?.screen?.spanKey {
+                    self.spanDeclined.insert(key) // closed on purpose: don't make another there
+                }
+                self.scheduleRelayout()
             }
-            self.scheduleRelayout()
         }
         NotificationCenter.default.addObserver(
             forName: NSWindow.didChangeScreenNotification, object: mirror, queue: .main
-        ) { [weak self] _ in self?.relayoutSpan() }
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.relayoutSpan() } }
         mirror.glView.onBackingSizeChange = { [weak self] in self?.mainView?.reshape() }
         windows.withLock { $0.append(mirror) }
         return mirror
@@ -472,7 +486,7 @@ final class MirrorController: @unchecked Sendable {
         if other != nil { mirror.toggleFullScreen(nil) }
     }
 
-    /// CVDisplayLink thread, inside the GL context, once the scene is finished: encodes each
+    /// Render thread, inside the GL context, once the scene is finished: encodes each
     /// mirror's slice of it into `commandBuffer`, alongside the main window's.
     func present(_ scene: SceneTexture, with presenter: MetalPresenter, boost: Float, on commandBuffer: MTLCommandBuffer) {
         let current = windows.withLock { $0 }
@@ -608,9 +622,7 @@ private final class MirrorWindow: NSWindow {
         if wantBorderless, styleMask.contains(.fullScreen) {
             // Leave the native Space first; once it has finished, fill the screen without one.
             isLeavingNativeFullscreen = true
-            var token: NSObjectProtocol?
-            token = NotificationCenter.default.addObserver(forName: NSWindow.didExitFullScreenNotification, object: self, queue: .main) { [weak self] _ in
-                if let token { NotificationCenter.default.removeObserver(token) }
+            observeOnce(NSWindow.didExitFullScreenNotification, of: self) { [weak self] in
                 guard let self else { return }
                 self.isLeavingNativeFullscreen = false
                 if let screen = self.screen { self.enterBorderless(on: screen) }

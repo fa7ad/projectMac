@@ -2,7 +2,7 @@ import Foundation
 import Synchronization
 
 /// Owns everything that happens after each frame's GL readback — dominant-color
-/// clustering, visual-onset detection, FFT band split — off the CVDisplayLink thread.
+/// clustering, visual-onset detection, FFT band split — off the render thread.
 /// `ProjectMGLView.renderFrame` does only the GL-bound readback and hands the result to
 /// `processFrame`; state here is touched only from `queue`, so it needs no locking.
 final class SceneReducer: @unchecked Sendable {
@@ -24,7 +24,7 @@ final class SceneReducer: @unchecked Sendable {
         self.renderStats = renderStats
     }
 
-    /// Called once per frame from the CVDisplayLink thread with that frame's drained PCM.
+    /// Called once per frame from the render thread with that frame's drained PCM.
     /// Never dropped (unlike `processFrame`): tempo is timed by counting samples, so a
     /// skipped block would skew it. `at` is when the samples arrived.
     func pushAudio(_ pcm: [Float], sampleRate: Double, at now: CFAbsoluteTime) {
@@ -46,7 +46,7 @@ final class SceneReducer: @unchecked Sendable {
         }
     }
 
-    /// Called once per frame from the CVDisplayLink thread; `pixels` is an already
+    /// Called once per frame from the render thread; `pixels` is an already
     /// copied value-type snapshot, so this doesn't reach back into render-thread state.
     func processFrame(pixels: [UInt8], gridSize: Int) {
         guard isProcessing.compareExchange(expected: false, desired: true, ordering: .relaxed).exchanged else {

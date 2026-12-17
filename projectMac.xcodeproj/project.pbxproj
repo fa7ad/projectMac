@@ -8,8 +8,10 @@
 
 /* Begin PBXBuildFile section */
 		0364301F756B0FA4F6734001 /* AppCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7968EDB2F208EA5D68D2F53 /* AppCoordinator.swift */; };
+		0571F3BEFD95D867BC709D07 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 76B38AE5AA70AE765D07FD02 /* Metal.framework */; };
 		07F1340F1A9B63740D6B0D28 /* AudioToolbox.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E0EF34A472A572AAA4B7C0C2 /* AudioToolbox.framework */; };
 		0ACE38119D2515C1C59EAFFE /* RenderStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BC751495B7B217BB5885958 /* RenderStats.swift */; };
+		0E48E427659DC77ADE6A9C2A /* GLContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CBCBF4C40C684A60B163608 /* GLContext.swift */; };
 		1057D655B737B8DA711760FF /* BpmDetection+Flux.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAD4DB49D3EC4D5A8BC8AB19 /* BpmDetection+Flux.swift */; };
 		2176C63DE83FF11C774324D3 /* LoadingOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C940D4086322443387255EB7 /* LoadingOverlayView.swift */; };
 		230E8AD0C2CCBB60F3CA731B /* PresetManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDEBE2F01E5F07A0F5C7E18F /* PresetManager.swift */; };
@@ -17,6 +19,7 @@
 		2C9C325739CCF0FA6D2FFA89 /* AudioApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F2B9DD1BC759D30B0B9BBFB /* AudioApp.swift */; };
 		3CCC72A0790913FB3196FF4A /* SceneStreamBroadcaster.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18897FE143A02E88846D5A2C /* SceneStreamBroadcaster.swift */; };
 		3DE2C4C912ED61FD5722AA03 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3AB3F22010C317AB17582469 /* Assets.xcassets */; };
+		403D95D2B114A95851474E98 /* MetalPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0087FF4B86221E6F8C1AA3CE /* MetalPresenter.swift */; };
 		444B67325ED7FD0314F7BF9F /* Accelerate.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DD944B278F01FC34CFD00CBE /* Accelerate.framework */; };
 		50E27854596574FBE2270B60 /* AppIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28D2B60387ECABB2F5434E53 /* AppIdentity.swift */; };
 		588750D79FB037EEF332D945 /* VisualizerKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = E59E583C9E4C2FFC812192FA /* VisualizerKeys.swift */; };
@@ -25,6 +28,7 @@
 		624780E650A39E063138FCAB /* DebugOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEC64E855BEE28F22E040271 /* DebugOverlayView.swift */; };
 		64D64C0A28F05E6927B45963 /* BpmDetection+Tuning.swift in Sources */ = {isa = PBXBuildFile; fileRef = 085C6BAC7069D606D7818332 /* BpmDetection+Tuning.swift */; };
 		6AE11A4F26968C7E10C7C9EE /* CoreAudio.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AFB7C76485D87754950E3DFD /* CoreAudio.framework */; };
+		7099B4903B11C669E13B2BFF /* HDR.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6126F54285C6AD0BC6A71D8 /* HDR.swift */; };
 		74508F5E429EA0651020C074 /* MirrorController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A82DED4C8A9EB5ACD4DB25B8 /* MirrorController.swift */; };
 		788329D225681317B1F78C76 /* BeatDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAF9D0BB5268928FE1A815AE /* BeatDetector.swift */; };
 		7C718B2DBEDDE6070ABFF9B9 /* AudioBandAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 939889107B3EA605D89832A6 /* AudioBandAnalyzer.swift */; };
@@ -34,16 +38,16 @@
 		82DB0D2CE0C71BDDB7D5176C /* AnalysisQuality.swift in Sources */ = {isa = PBXBuildFile; fileRef = A364BE4EC8FD3B2C94F2CE82 /* AnalysisQuality.swift */; };
 		85D73E2A449731E122183F07 /* AppSettingsKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7586C03F8E60484DBB54590 /* AppSettingsKeys.swift */; };
 		8742EEE0CD4BE679C973797C /* CoreAudioExtensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D97E7379DC1E39A879EFCD /* CoreAudioExtensions.swift */; };
+		897150830C331C6A0580CFF6 /* IOSurface.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 47FEC038A85D2C9FAD751870 /* IOSurface.framework */; };
 		8C17F3DEA66126C1F31E6572 /* AutocorrelationFFT.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44BFB286460976943993D2E4 /* AutocorrelationFFT.swift */; };
 		99709582C3F5C74A40808FFC /* projectMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAFB6E6B9D926A4DBC815C1A /* projectMacApp.swift */; };
 		9CA5FB9477567EDF98BF6BD7 /* AudioFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C50285D4AFC57F4FC97846D /* AudioFeed.swift */; };
 		9CAA0F29FF7C013D90CDE256 /* PresetMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF78C6F4BF9E74DF14EA2A10 /* PresetMenu.swift */; };
 		9D2D9FA7A212D47D77AAF767 /* BpmDetection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F7CA96685D3634C10E4D2FD /* BpmDetection.swift */; };
 		A8F6F494CBE2B5EBC43177B3 /* AudioAppMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BB0ED0F294D60A71CCA433D /* AudioAppMonitor.swift */; };
-		B17A9F58D0EFAB0164AC376E /* HDRPass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EEBAB965176FAA0B23BF32E /* HDRPass.swift */; };
 		B56FCF1D57B56A9BCA83B11D /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBE1244B292E31110D11ECF0 /* SettingsView.swift */; };
 		B60FD5BA15FC852F8AB60474 /* SpanTestPattern.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD6CD11FFE8191893B65C0E2 /* SpanTestPattern.swift */; };
-		BE64AB2B960C501A40A87D3B /* OpenGL.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D046BDAADB25FF1DDD2263B3 /* OpenGL.framework */; };
+		B8A9D039219708B049953C8D /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6D7271541879E967573FF868 /* QuartzCore.framework */; };
 		C02C091A429C5908B9B7FCE5 /* BpmDetection+Estimation.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFBA9F904AD2E8025ADCF297 /* BpmDetection+Estimation.swift */; };
 		C0E3E920C78B1048E8C7B288 /* ConfidenceLevel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D089D810100847F45FFB3B2 /* ConfidenceLevel.swift */; };
 		C3A3EE0449703A722CF6B125 /* DominantColor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02D4743C31468CF32E5BF67D /* DominantColor.swift */; };
@@ -51,6 +55,7 @@
 		C4892C6EB0B0B26520D77C05 /* ProcessTapController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7291DF9CE47D314A3CE4ADA1 /* ProcessTapController.swift */; };
 		C825F0DCEFBF2937F764149F /* BpmDetectionOptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 797457B9B39A919A8D352322 /* BpmDetectionOptions.swift */; };
 		CC945B35F6947B503B596A26 /* FourierFilterbank.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85176C961954F54AF11FBA3A /* FourierFilterbank.swift */; };
+		CF2AAFE62CFE0D7E27E91AA5 /* IOKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6DF85B162A2DFF0682861B20 /* IOKit.framework */; };
 		CFAF9D33751F458318BD2D1B /* VisualizerOverlays.swift in Sources */ = {isa = PBXBuildFile; fileRef = B13EB5C0E260289C8FD9C1BB /* VisualizerOverlays.swift */; };
 		E0E1CD47173C35CC8F801558 /* CursorAutoHider.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0F176F34F3E92FE7A0041AC /* CursorAutoHider.swift */; };
 		E9A2EBBBF60909487B2EB760 /* ACFCombFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C144A6AAD8646090830A8D1 /* ACFCombFilter.swift */; };
@@ -60,6 +65,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		0087FF4B86221E6F8C1AA3CE /* MetalPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalPresenter.swift; sourceTree = "<group>"; };
 		02D4743C31468CF32E5BF67D /* DominantColor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DominantColor.swift; sourceTree = "<group>"; };
 		085C6BAC7069D606D7818332 /* BpmDetection+Tuning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BpmDetection+Tuning.swift"; sourceTree = "<group>"; };
 		1285155A06E8113348983C75 /* SceneReducer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneReducer.swift; sourceTree = "<group>"; };
@@ -72,16 +78,20 @@
 		352B1F03A05CF0AD0825F07A /* projectMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = projectMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		3AB3F22010C317AB17582469 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		44BFB286460976943993D2E4 /* AutocorrelationFFT.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutocorrelationFFT.swift; sourceTree = "<group>"; };
+		47FEC038A85D2C9FAD751870 /* IOSurface.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = IOSurface.framework; path = System/Library/Frameworks/IOSurface.framework; sourceTree = SDKROOT; };
 		4BB0ED0F294D60A71CCA433D /* AudioAppMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioAppMonitor.swift; sourceTree = "<group>"; };
 		54BC0553F5639006BC125F2D /* AudioErrorBannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioErrorBannerView.swift; sourceTree = "<group>"; };
 		5A9B33401E546EFA6347A6D8 /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
+		5CBCBF4C40C684A60B163608 /* GLContext.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GLContext.swift; sourceTree = "<group>"; };
 		5E127A08007AF2E6F6FAAAFA /* projectMac.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = projectMac.entitlements; sourceTree = "<group>"; };
-		5EEBAB965176FAA0B23BF32E /* HDRPass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HDRPass.swift; sourceTree = "<group>"; };
 		6C144A6AAD8646090830A8D1 /* ACFCombFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ACFCombFilter.swift; sourceTree = "<group>"; };
+		6D7271541879E967573FF868 /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
+		6DF85B162A2DFF0682861B20 /* IOKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = IOKit.framework; path = System/Library/Frameworks/IOKit.framework; sourceTree = SDKROOT; };
 		6E5A55BF116FCEB40A59904A /* TapResources.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TapResources.swift; sourceTree = "<group>"; };
 		6F2B9DD1BC759D30B0B9BBFB /* AudioApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioApp.swift; sourceTree = "<group>"; };
 		7020A24DDB7111AF01557CEC /* VisualOnsetDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisualOnsetDetector.swift; sourceTree = "<group>"; };
 		7291DF9CE47D314A3CE4ADA1 /* ProcessTapController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessTapController.swift; sourceTree = "<group>"; };
+		76B38AE5AA70AE765D07FD02 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
 		797457B9B39A919A8D352322 /* BpmDetectionOptions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BpmDetectionOptions.swift; sourceTree = "<group>"; };
 		85176C961954F54AF11FBA3A /* FourierFilterbank.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FourierFilterbank.swift; sourceTree = "<group>"; };
 		8678923C4766918FDA5E2909 /* ProjectMGLView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectMGLView.swift; sourceTree = "<group>"; };
@@ -104,7 +114,6 @@
 		CA8A2682D0D3F7882B711837 /* Network.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Network.framework; path = System/Library/Frameworks/Network.framework; sourceTree = SDKROOT; };
 		CD6CD11FFE8191893B65C0E2 /* SpanTestPattern.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpanTestPattern.swift; sourceTree = "<group>"; };
 		CDEBE2F01E5F07A0F5C7E18F /* PresetManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresetManager.swift; sourceTree = "<group>"; };
-		D046BDAADB25FF1DDD2263B3 /* OpenGL.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = OpenGL.framework; path = System/Library/Frameworks/OpenGL.framework; sourceTree = SDKROOT; };
 		DAD4DB49D3EC4D5A8BC8AB19 /* BpmDetection+Flux.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BpmDetection+Flux.swift"; sourceTree = "<group>"; };
 		DD944B278F01FC34CFD00CBE /* Accelerate.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Accelerate.framework; path = System/Library/Frameworks/Accelerate.framework; sourceTree = SDKROOT; };
 		E0EF34A472A572AAA4B7C0C2 /* AudioToolbox.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AudioToolbox.framework; path = System/Library/Frameworks/AudioToolbox.framework; sourceTree = SDKROOT; };
@@ -112,6 +121,7 @@
 		E59E583C9E4C2FFC812192FA /* VisualizerKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisualizerKeys.swift; sourceTree = "<group>"; };
 		EBE1244B292E31110D11ECF0 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		EEC64E855BEE28F22E040271 /* DebugOverlayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugOverlayView.swift; sourceTree = "<group>"; };
+		F6126F54285C6AD0BC6A71D8 /* HDR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HDR.swift; sourceTree = "<group>"; };
 		F7968EDB2F208EA5D68D2F53 /* AppCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppCoordinator.swift; sourceTree = "<group>"; };
 		FAFB6E6B9D926A4DBC815C1A /* projectMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = projectMacApp.swift; sourceTree = "<group>"; };
 		FE1BC8FE8F52E22296860FA4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -122,7 +132,10 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				BE64AB2B960C501A40A87D3B /* OpenGL.framework in Frameworks */,
+				0571F3BEFD95D867BC709D07 /* Metal.framework in Frameworks */,
+				B8A9D039219708B049953C8D /* QuartzCore.framework in Frameworks */,
+				897150830C331C6A0580CFF6 /* IOSurface.framework in Frameworks */,
+				CF2AAFE62CFE0D7E27E91AA5 /* IOKit.framework in Frameworks */,
 				6AE11A4F26968C7E10C7C9EE /* CoreAudio.framework in Frameworks */,
 				07F1340F1A9B63740D6B0D28 /* AudioToolbox.framework in Frameworks */,
 				81E7F1428DED46250BD502D6 /* AVFoundation.framework in Frameworks */,
@@ -215,8 +228,11 @@
 				E0EF34A472A572AAA4B7C0C2 /* AudioToolbox.framework */,
 				5A9B33401E546EFA6347A6D8 /* AVFoundation.framework */,
 				AFB7C76485D87754950E3DFD /* CoreAudio.framework */,
+				6DF85B162A2DFF0682861B20 /* IOKit.framework */,
+				47FEC038A85D2C9FAD751870 /* IOSurface.framework */,
+				76B38AE5AA70AE765D07FD02 /* Metal.framework */,
 				CA8A2682D0D3F7882B711837 /* Network.framework */,
-				D046BDAADB25FF1DDD2263B3 /* OpenGL.framework */,
+				6D7271541879E967573FF868 /* QuartzCore.framework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -263,8 +279,10 @@
 				54BC0553F5639006BC125F2D /* AudioErrorBannerView.swift */,
 				E0F176F34F3E92FE7A0041AC /* CursorAutoHider.swift */,
 				EEC64E855BEE28F22E040271 /* DebugOverlayView.swift */,
-				5EEBAB965176FAA0B23BF32E /* HDRPass.swift */,
+				5CBCBF4C40C684A60B163608 /* GLContext.swift */,
+				F6126F54285C6AD0BC6A71D8 /* HDR.swift */,
 				C940D4086322443387255EB7 /* LoadingOverlayView.swift */,
+				0087FF4B86221E6F8C1AA3CE /* MetalPresenter.swift */,
 				A82DED4C8A9EB5ACD4DB25B8 /* MirrorController.swift */,
 				8678923C4766918FDA5E2909 /* ProjectMGLView.swift */,
 				9B46DA5167DA290CB71BBC15 /* ProjectMViewRepresentable.swift */,
@@ -413,8 +431,10 @@
 				624780E650A39E063138FCAB /* DebugOverlayView.swift in Sources */,
 				C3A3EE0449703A722CF6B125 /* DominantColor.swift in Sources */,
 				CC945B35F6947B503B596A26 /* FourierFilterbank.swift in Sources */,
-				B17A9F58D0EFAB0164AC376E /* HDRPass.swift in Sources */,
+				0E48E427659DC77ADE6A9C2A /* GLContext.swift in Sources */,
+				7099B4903B11C669E13B2BFF /* HDR.swift in Sources */,
 				2176C63DE83FF11C774324D3 /* LoadingOverlayView.swift in Sources */,
+				403D95D2B114A95851474E98 /* MetalPresenter.swift in Sources */,
 				74508F5E429EA0651020C074 /* MirrorController.swift in Sources */,
 				230E8AD0C2CCBB60F3CA731B /* PresetManager.swift in Sources */,
 				9CAA0F29FF7C013D90CDE256 /* PresetMenu.swift in Sources */,
@@ -541,6 +561,10 @@
 				OTHER_LDFLAGS = (
 					"-lprojectM-4",
 					"-lprojectM-4-playlist",
+					"-lEGL_angle",
+					"-lGLESv2_angle",
+					"-lANGLE",
+					"-lz",
 					"-lc++",
 				);
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -608,6 +632,10 @@
 				OTHER_LDFLAGS = (
 					"-lprojectM-4",
 					"-lprojectM-4-playlist",
+					"-lEGL_angle",
+					"-lGLESv2_angle",
+					"-lANGLE",
+					"-lz",
 					"-lc++",
 				);
 				PRODUCT_NAME = "$(TARGET_NAME)";

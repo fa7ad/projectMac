@@ -6,7 +6,7 @@ import os
 
 /// State both the GL view and SwiftUI's `commands` menu reach: audio app discovery and
 /// tap selection, plus preset navigation once the GL view attaches its `PresetManager`
-/// during `prepareOpenGL()` (which needs a live GL context to exist first).
+/// during `setUp()` (which needs a live GL context to exist first).
 @Observable
 final class AppCoordinator {
     let audioAppMonitor = AudioAppMonitor()

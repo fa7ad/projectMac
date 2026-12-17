@@ -14,6 +14,11 @@ settings:
     OTHER_LDFLAGS:
       - -lprojectM-4
       - -lprojectM-4-playlist
+      # ANGLE (OpenGL ES on Metal), static; zlib is the system's
+      - -lEGL_angle
+      - -lGLESv2_angle
+      - -lANGLE
+      - -lz
       - -lc++
     SWIFT_OBJC_BRIDGING_HEADER: projectMac/Bridge/projectm-bridge.h
     ENABLE_APP_SANDBOX: NO
@@ -65,7 +70,10 @@ targets:
       Debug: Config/Signing.xcconfig
       Release: Config/Signing.xcconfig
     dependencies:
-      - sdk: OpenGL.framework
+      - sdk: Metal.framework
+      - sdk: QuartzCore.framework
+      - sdk: IOSurface.framework
+      - sdk: IOKit.framework
       - sdk: CoreAudio.framework
       - sdk: AudioToolbox.framework
       - sdk: AVFoundation.framework

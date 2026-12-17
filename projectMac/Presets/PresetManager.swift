@@ -2,19 +2,20 @@ import AppKit
 
 /// Owns the projectM playlist for one projectm_handle.
 ///
-/// Playlist calls can trigger preset loading, which touches GL resources, so every one is
-/// wrapped in the same context lock that guards rendering on the CVDisplayLink thread.
+/// Playlist calls can trigger preset loading, which touches GL resources, so every one runs
+/// inside the GL context (`GLContext.withCurrent`), which also serializes it with rendering
+/// on the CVDisplayLink thread.
 final class PresetManager {
     private let pm: projectm_handle
-    private let glContext: NSOpenGLContext
+    private let gl: GLContext
     private var playlist: projectm_playlist_handle?
 
     /// Fired after every preset change with the preset's filename.
     var onPresetChanged: ((String) -> Void)?
 
-    init(pm: projectm_handle, glContext: NSOpenGLContext) {
+    init(pm: projectm_handle, gl: GLContext) {
         self.pm = pm
-        self.glContext = glContext
+        self.gl = gl
     }
 
     /// `shuffle` governs later next/prev ordering only: the startup preset is always
@@ -48,7 +49,7 @@ final class PresetManager {
 
     /// Fires on *any* switch, including projectM's automatic ones (duration timeout, beat
     /// cuts) — those run inside `projectm_opengl_render_frame`, so on the CVDisplayLink
-    /// thread. Both paths are serialized by the GL context lock, and `reportCurrentPreset`
+    /// thread. Both paths are serialized by `GLContext.withCurrent`, and `reportCurrentPreset`
     /// hops to main before touching `@Observable` state.
     private static let presetSwitchedCallback: projectm_playlist_preset_switched_event = { _, _, userData in
         guard let userData else { return }
@@ -126,10 +127,7 @@ final class PresetManager {
     }
 
     private func withLock(_ body: () -> Void) {
-        glContext.lock()
-        glContext.makeCurrentContext()
-        body()
-        glContext.unlock()
+        gl.withCurrent(body)
     }
 
     private func reportCurrentPreset() {

@@ -1,7 +1,8 @@
 name: Setup build
 description: >
-  Installs cmake/xcodegen/glm and builds libprojectM 4.x from source, cached by the
-  the commit SHA of the configured libprojectM ref (see scripts/lib.sh).
+  Installs cmake/ninja/xcodegen/glm and builds the native dependencies from source
+  (libprojectM 4.x for OpenGL ES, and ANGLE via vcpkg; see scripts/deps.sh), cached by the
+  libprojectM ref's commit SHA, the vcpkg commit, and the build scripts themselves.
 
 runs:
   using: composite
@@ -10,24 +11,25 @@ runs:
       shell: bash
       run: |
         export HOMEBREW_NO_AUTO_UPDATE=1
-        brew install cmake xcodegen glm
+        brew install cmake ninja xcodegen glm
 
-    - name: Resolve libprojectM
-      id: projectm
+    - name: Resolve dependencies
+      id: deps
       shell: bash
       run: |
         echo "PREFIX=$HOME/libprojectm" >> "$GITHUB_ENV"
         source scripts/lib.sh
-        echo "sha=$(git ls-remote "$PROJECTM_REPO" "$PROJECTM_REF" | cut -f1)" >> "$GITHUB_OUTPUT"
+        echo "projectm=$(git ls-remote "$PROJECTM_REPO" "$PROJECTM_REF" | cut -f1)" >> "$GITHUB_OUTPUT"
+        echo "vcpkg=$VCPKG_REF" >> "$GITHUB_OUTPUT"
 
-    - name: Cache libprojectM build
-      id: cache-libprojectm
+    - name: Cache dependency builds
+      id: cache-deps
       uses: actions/cache@v6
       with:
         path: ~/libprojectm
-        key: libprojectm-${{ runner.os }}-${{ steps.projectm.outputs.sha }}
+        key: deps-${{ runner.os }}-${{ steps.deps.outputs.projectm }}-${{ steps.deps.outputs.vcpkg }}-${{ hashFiles('scripts/deps.sh', 'scripts/triplets/**') }}
 
-    - name: Build libprojectM 4.x from source
-      if: steps.cache-libprojectm.outputs.cache-hit != 'true'
+    - name: Build libprojectM and ANGLE from source
+      if: steps.cache-deps.outputs.cache-hit != 'true'
       shell: bash
       run: ./scripts/deps.sh

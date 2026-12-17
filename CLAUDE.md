@@ -6,9 +6,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A native macOS music visualizer (SwiftUI + AppKit). It taps any running app's audio
 output via a CoreAudio process tap (macOS 14.2+, `AudioHardwareCreateProcessTap`) and
-feeds the PCM into libprojectM 4.x (built from source, called directly from Swift via a
-C bridging header) for MilkDrop-style rendering. This is a personal build, not intended
-for general use.
+feeds the PCM into libprojectM 4.x (built from source for OpenGL ES, called directly from
+Swift via a C bridging header) for MilkDrop-style rendering, through ANGLE (OpenGL ES on
+Metal), with frames put on screen by Metal. This is a personal build, not intended for
+general use.
 
 ## Commands
 
@@ -70,15 +71,28 @@ preset navigation, settings, fullscreen).
 libprojectM comes from upstream master: `PROJECTM_REPO`/`PROJECTM_REF` in `scripts/lib.sh`.
 It needs projectm#1044 (batched custom-shape draw calls; one preset went from 15 to ~58 fps on
 macOS's OpenGL-over-Metal layer), so don't pin it to a release older than that. `deps.sh`
-fetches that ref and checks it out detached; CI's cache key is the ref's commit SHA.
+fetches that ref and checks it out detached.
 
-libprojectM itself must be built from source into `$PREFIX` (default `/usr/local`)
-before the app can link (Homebrew's `projectm` cask is 3.1.x with an old C++ API; this
-project needs 4.x's C API). `./scripts/deps.sh` does this: clones/updates
-`vendor/projectm`, builds it static with the playlist library, and installs it (set
-`PREFIX` to install elsewhere, `DEPLOYMENT_TARGET` to change the minimum OS). Needs
-`brew install glm`. The CI composite action `.github/actions/setup-build` runs the same
-script, so the cmake invocation lives in one place only.
+Both native dependencies must be built from source into `$PREFIX` (default `/usr/local`)
+before the app can link. `./scripts/deps.sh` does it (set `PREFIX` to install elsewhere,
+`DEPLOYMENT_TARGET` to change the minimum OS; needs `brew install cmake ninja glm`):
+- libprojectM 4.x (Homebrew's `projectm` cask is 3.1.x with an old C++ API): clones/updates
+  `vendor/projectm`, builds it static, *for OpenGL ES* (`ENABLE_GLES`), with the playlist
+  library.
+- ANGLE (OpenGL ES on Metal): vcpkg's `angle[metal]` port, static, at the vcpkg commit
+  pinned as `VCPKG_REF` in `scripts/lib.sh` (the port pins ANGLE's revision; bump it to
+  update ANGLE). vcpkg's own default macOS triplet targets the build machine's OS, hence
+  `scripts/triplets/arm64-osx-projectmac.cmake` (static, `DEPLOYMENT_TARGET`). It installs
+  the `EGL`/`GLES2`/`GLES3`/`KHR` headers and `libEGL_angle.a`, `libGLESv2_angle.a`,
+  `libANGLE.a` (renamed from vcpkg's `ANGLE.a` so `-l` finds it), but not vcpkg's static
+  `libz.a`, which would shadow the system zlib in `$PREFIX/lib`; the app links the
+  system's `-lz`.
+
+The CI composite action `.github/actions/setup-build` runs the same script, so the build
+invocations live in one place only. Its cache key is the projectM ref's commit SHA, the
+vcpkg commit, and a hash of `deps.sh` and the triplet. Switching to ANGLE was measured
+first (render time per frame at 1280×720, M4 Pro, CGL → ANGLE): idle 1.25 → 0.51 ms, ants
+on acid 11.4 → 2.6 ms, phlegmployant 54 → 8.1 ms (commit `bc5bdb4` has the benchmark).
 
 `project.yml` writes its search paths as `$(PROJECTM_PREFIX)/{include,lib}` and
 `xcode_build` passes `PROJECTM_PREFIX=$PREFIX` on the xcodebuild command line, so
@@ -95,8 +109,10 @@ Three threads touch shared state, each with different rules:
 - **Main thread (SwiftUI/AppKit)**: menu commands, `@Observable` state updates,
   `AppCoordinator`, settings changes.
 - **CVDisplayLink thread** (private, high-priority, driven by `ProjectMGLView`): calls
-  `AudioFeed.drainInto()` then `projectm_opengl_render_frame()`. Must lock the GL
-  context (`NSOpenGLContext.lock()/unlock()`) around all GL calls, and must never touch
+  `AudioFeed.drainInto()` then `projectm_opengl_render_frame_fbo()`, then presents the
+  frame with Metal. Every GL call, on any thread, goes inside `GLContext.withCurrent`: an
+  EGL context can be current on only one thread at a time (unlike CGL), so that makes it
+  current, holds the context's lock, and releases it again. It must never touch
   AppKit/SwiftUI directly (hence `DispatchQueue.main.async` when updating `RenderStats`).
 - **CoreAudio HAL I/O thread** (real-time, in `ProcessTapController`'s IOProc callback):
   zero allocations, zero Objective-C messaging, zero locks/blocking. Samples are written
@@ -109,34 +125,65 @@ Any change touching audio capture or rendering needs to respect which thread it 
 
 ```
 CoreAudio HAL I/O thread (process tap) → AudioFeed ring buffer → CVDisplayLink render
-thread → projectm_pcm_add_float → projectm_opengl_render_frame
+thread → projectm_pcm_add_float → projectm_opengl_render_frame_fbo (GL ES via ANGLE, into
+the scene texture) → MTLSharedEvent handoff (GPU-side) → MetalPresenter (one Metal command
+buffer: the main window and every mirror)
 ```
 
-`PresetManager` calls (`nextPreset`/`prevPreset`/etc.) share the same GL context lock the
-render loop uses, since they can trigger preset loads that touch GL resources; this
-avoids racing `projectm_opengl_render_frame` on the CVDisplayLink thread. Playlist calls
-must only happen on the main thread.
+`PresetManager` calls (`nextPreset`/`prevPreset`/etc.) run inside the same
+`GLContext.withCurrent` the render loop uses, since they can trigger preset loads that
+touch GL resources; this avoids racing the render on the CVDisplayLink thread. Playlist
+calls must only happen on the main thread.
 
 ### Key types and where state lives
 
 - **`AppCoordinator`** (`AppCoordinator.swift`): the central `@Observable` hub. Created
   once at app launch; owns `AudioAppMonitor`, `AudioFeed`, and `RenderStats`
-  immediately. Its `PresetManager` is `nil` until `ProjectMGLView.prepareOpenGL()` runs
-  (it needs a live GL context to exist), at which point the view calls
+  immediately. Its `PresetManager` is `nil` until `ProjectMGLView.setUp()` runs (the first
+  time the view is in a window; it creates the GL context), at which point the view calls
   `coordinator.attach(presetManager:)`. Both the `NSViewRepresentable` and the SwiftUI
   `.commands` menu block read this same instance, so bare-key shortcuts (handled in
   `ProjectMGLView.keyDown`) and menu shortcuts drive identical state without duplication.
-  Startup order in `prepareOpenGL()` matters: `attach()` wires the preset-changed
+  Startup order in `setUp()` matters: `attach()` wires the preset-changed
   callback *before* `PresetManager.start()` loads the first preset (so the initial load
   is observed, not just later next/prev calls), and `applyPersistedSettings()` runs
   *after* `start()` (so the playlist already exists when settings like shuffle apply).
   Because one coordinator holds exactly one `PresetManager`, the app is a single-window
   app: `projectMacApp` uses a `Window` scene (not `WindowGroup`) and disables window
-  tabbing, so no second `ProjectMGLView` can attach over the first one's GL context (mirror
-  windows are not `ProjectMGLView`s and only sample its texture).
+  tabbing, so no second `ProjectMGLView` can make a second projectM (mirror windows are not
+  `ProjectMGLView`s and only present its texture).
 
-- **`ProjectMGLView`** (`Rendering/ProjectMGLView.swift`): an `NSOpenGLView` subclass
-  owning the `projectm_handle`, the `CVDisplayLink`, and input handling: keyboard
+- **`GLContext` + `SceneTexture`** (`Rendering/GLContext.swift`): the one OpenGL ES 3.0
+  context, ANGLE on its Metal backend, with *no window surface* (surfaceless). Its Metal
+  device is ANGLE's (queried via `EGL_ANGLE_device_metal`). `SceneTexture` is a Metal
+  texture (`rgba8Unorm`, private) that GL also sees, through an EGLImage
+  (`EGL_ANGLE_metal_texture_client_buffer` + `glEGLImageTargetTexture2DOES`), attached to
+  an FBO projectM renders into. GL row 0 is Metal row 0, so the bottom of the picture is
+  row 0 in both; the presenter's uv is in those terms and needs no flip (the span test
+  pattern's corners confirm it). Create and drop `SceneTexture`s inside `withCurrent`.
+  This ANGLE has no float window configs or colour-space extensions, which is why frames
+  reach the screen through Metal rather than EGL window surfaces (HDR needs both).
+
+- **`MetalPresenter`** (`Rendering/MetalPresenter.swift`): draws (a `SceneRegion` of) the
+  scene texture, aspect-filled, into a view's `CAMetalLayer`, as one fullscreen triangle,
+  with the HDR boost in the same shader. Its shader is a Swift string compiled at launch
+  (`makeLibrary(source:)`), not a `.metal` file: Xcode now ships the Metal toolchain as a
+  separate download, and this keeps building (and CI) free of it. ANGLE renders on its own
+  Metal command queue, so the scene is handed between the two queues on the GPU through one
+  `MTLSharedEvent` (`GLContext.signal`/`wait`, `EGL_ANGLE_metal_shared_event_sync`), with no
+  CPU wait: GL signals `frameValue + 1` once the scene is drawn, the presenter's command
+  buffer waits for it and signals `frameValue + 2` once it's done reading, and the next
+  frame's GL waits (`eglWaitSync`) for that before drawing into the scene again. The GL wait
+  is only issued for a value whose command buffer was committed (`metalDoneValue`), or a
+  failed frame would stall GL forever. With OSC broadcasting on, `glReadPixels` still syncs
+  the CPU each frame (a PBO would fix that if it ever matters). Layers are configured
+  (`configure`) and sized (`resize`, drawable = backing size) on the main thread; the render
+  thread only calls `nextDrawable`.
+
+- **`ProjectMGLView`** (`Rendering/ProjectMGLView.swift`): a layer-backed `NSView` (its
+  layer is a `CAMetalLayer`) owning the `GLContext`, the `projectm_handle` (created with
+  `projectm_create_with_opengl_load_proc` and `eglGetProcAddress`), the scene texture, the
+  `CVDisplayLink`, and input handling: keyboard
   shortcuts (`N`/`P`/`R`/`F`/`D`/`Q`/arrows/Escape, handled by the shared
   `handleVisualizerKey` in `Rendering/VisualizerKeys.swift`, which mirror windows call too) plus
   double-click to toggle fullscreen. Wrapped for SwiftUI via
@@ -146,14 +193,14 @@ must only happen on the main thread.
   display's native rate regardless.
 
 - **Scene texture + `MirrorController`** (`Rendering/`): `ProjectMGLView` renders projectM
-  into an FBO-backed texture (`projectm_opengl_render_frame_fbo`), then blits it to the
-  window; color sampling reads that texture too. `MirrorController` mirrors it into extra
+  into the scene texture (`projectm_opengl_render_frame_fbo`), then presents it to the
+  window; color sampling reads that texture too (a GL blit down to 32×32 + `glReadPixels`).
+  `MirrorController` mirrors it into extra
   ordinary windows (Display > New Mirror Window): drag one to another display and
-  fullscreen it there (`F`/double-click). Each is an `NSOpenGLView` whose context
-  *shares* the main view's, so it can sample the texture. After the main flush the
-  render thread blits an aspect-*fill* (centre-cropped) copy into each mirror, under
-  that mirror's context lock, with swap interval 0 so a second vsync can't stall the
-  render thread. The scene renders once, at the main window's shape grown to cover the
+  fullscreen it there (`F`/double-click). Each is a `MirrorGLView` with its own
+  `CAMetalLayer`; the render thread presents an aspect-*fill* (centre-cropped) copy of its
+  region into each, in the same command buffer as the main window (no GL, no shared
+  contexts). The scene renders once, at the main window's shape grown to cover the
   largest mirror (`coverFactor`, so no mirror upscales; span uses its canvas instead); with `borderlessMode` (Settings: off / mirrors and span windows / all windows) `F`/double-click on a mirror instead
   resizes it to the whole screen frame at `.mainMenu + 1` while the app is active (covers the notch; drops to
   `.normal` when another app activates, so Cmd-Tab works; `MirrorWindow`
@@ -169,8 +216,9 @@ must only happen on the main thread.
   closing the cover leaves "fullscreen". `ProjectMGLView` answers `toggleFullScreen:` itself and rebinds the green
   button, so the View menu item and the button follow the setting like F and double-click do. The overlays (`VisualizerOverlays`: debug, loading, audio error)
   are shown over it by a transparent child window hosting the same SwiftUI view, centred (a
-  subview over an `NSOpenGLView` ends up under its surface, and a hosting view as the child's
-  content view would shrink the window to its content, hence the container view).
+  subview over the old `NSOpenGLView` ended up under its surface; over the Metal layer a
+  subview would now work. A hosting view as the child's content view would shrink the
+  window to its content, hence the container view).
   **Span mode** (Display > Span Across Displays, `MirrorController.setSpan`): the scene becomes
   one canvas; each display gets a `SceneRegion` slice of it, per the "Span layout" setting
   (`spanLayout`): `displays` (default) puts displays side by side at equal height, ordered by
@@ -195,18 +243,18 @@ must only happen on the main thread.
   seam horizontally and upward from the bottom edge vertically (arrangements are
   bottom-aligned by default; growing about the centre made a 90% size need a +5% shift); a tuning-only change moves slices without rebuilding windows. The main
   window draws its own slice (`ProjectMGLView` reads `mirrorController.mainRegion`/`spanCanvas`
-  under the context lock), other displays get borderless span mirrors that `F` closes. Re-sliced
+  inside the GL context), other displays get borderless span mirrors that `F` closes. Re-sliced
   when displays or the main window's display change. Display > Span Test Pattern
   (`SpanTestPattern`) replaces the preset on the scene texture with a grid and corner-to-corner
   diagonals, to judge seam alignment by eye through the exact same canvas/slice path. Earlier
   attempts at screen-bound overlay windows either covered the display or sank behind
   other apps, so don't go back to that.
 
-- **HDR output** (`Rendering/HDRPass.swift`, opt-in, Settings, restart required; toggling
-  it offers to relaunch, `AppCoordinator.relaunch`): with `hdrEnabled` the GL views use a
-  half-float pixel format + `wantsExtendedDynamicRangeOpenGLSurface` + an extended
-  *linear* sRGB window colour space (`HDR.colorSpace`), and the scene texture is drawn
-  through `ExpandPass`: decode sRGB to linear, then a luma-gated highlight gain up to
+- **HDR output** (`Rendering/HDR.swift`, opt-in, Settings, restart required; toggling
+  it offers to relaunch, `AppCoordinator.relaunch`): with `hdrEnabled` every view's
+  `CAMetalLayer` is `rgba16Float` + `wantsExtendedDynamicRangeContent` + an extended
+  *linear* sRGB colour space (`MetalPresenter.configure`), and `MetalPresenter`'s shader
+  (peak > 0): decodes sRGB to linear, then a luma-gated highlight gain up to
   `HDR.peak` (the "HDR boost" percentage of the display's headroom; blacks unchanged).
   Presets are 0...1, so the gain is what produces values above SDR white. The cap is the
   display's *potential* headroom (`maximumPotentialExtendedDynamicRangeColorComponentValue`,
@@ -214,18 +262,17 @@ must only happen on the main thread.
   and the user prefers that brighter-highlights look to no boost. The grant depends on the
   link: the LG UltraFine 4K over HDMI (no 10-bit at 4K60) never gets above 1, over
   USB-C/Thunderbolt it gets ~2.1 (potential 4), even at full brightness and with a DCI-P3
-  profile; the built-in XDR grants up to 16 as its brightness goes down. Set
-  `wantsExtendedDynamicRangeOpenGLSurface` before the view's GL surface exists (the main
-  view's is set in `ProjectMViewRepresentable.makeNSView`, mirrors' in their init): set in
-  `prepareOpenGL` it only took effect once AppKit rebuilt the surface (moving the window
-  to another display), so HDR seemed to depend on fullscreen or on which display the
-  window started on. The debug overlay (`D`) shows granted/max per
+  profile; the built-in XDR grants up to 16 as its brightness goes down. (With the old
+  `NSOpenGLView`, `wantsExtendedDynamicRangeOpenGLSurface` had to be set before the GL
+  surface existed, or HDR seemed to depend on which display the window started on; the
+  Metal layers are configured up front, so that's gone.) The debug overlay (`D`) shows granted/max per
   display. A 1 s main-thread timer reads it per window (main view and each mirror, which
   can move displays) into an `AtomicFloat` the render thread reads. It is not true 10-bit
   HDR: projectM renders into RGBA8 targets (upstream projectm#1024), so the gain stretches
   8-bit steps, hence "8-bit boost" in Settings/README; once that lands, make
-  `sceneTexture` `GL_RGBA16F` and drop the label. The pixel format is fixed at launch
-  (`HDR.isActive`), so mirrors use it too; making it live-switchable is not a goal.
+  `SceneTexture` `rgba16Float` and drop the label. `HDR.isActive` is read once at launch
+  (layers and the presenter's pipeline are set up for it), so mirrors use it too; making
+  it live-switchable is not a goal.
 
 - **`PresetMenu`** (`Presets/PresetMenu.swift`): search and browse for presets, appended to
   the SwiftUI-declared `CommandMenu("Presets")` (which holds next/prev/random). SwiftUI menus
@@ -238,8 +285,8 @@ must only happen on the main thread.
   the host item itself is SwiftUI's and never vanishes. Re-reads the playlist on every open
   since shuffle changes indices.
 - **`PresetManager`** (`Presets/PresetManager.swift`): owns the
-  `projectm_playlist_handle` for one `projectm_handle` instance; wraps
-  next/prev/random/settings calls in the GL context lock.
+  `projectm_playlist_handle` for one `projectm_handle` instance; runs
+  next/prev/random/settings calls inside `GLContext.withCurrent`.
 
 - **`ProcessTapController` + `TapResources`** (`Audio/`): tap lifecycle for one PID.
   Mute behavior is `.unmuted`: the tapped app keeps playing through its own normal
@@ -268,8 +315,11 @@ must only happen on the main thread.
   Registered via `UserDefaults.standard.register(defaults:)` in `projectMacApp.init()`.
 
 - **`Bridge/projectm-bridge.h`**: the C bridging header importing libprojectM's C API
-  (`core.h`, `render_opengl.h`, `audio.h`, `parameters.h`, `playlist.h`) plus
-  `OpenGL/gl3.h`. This is how Swift calls libprojectM directly with no Obj-C++ shim.
+  (`core.h`, `render_opengl.h`, `audio.h`, `parameters.h`, `playlist.h`) plus ANGLE's
+  EGL and OpenGL ES 3 headers (with `EGL_EGLEXT_PROTOTYPES`/`GL_GLEXT_PROTOTYPES`, for the
+  ANGLE and EGLImage extensions). This is how Swift calls libprojectM and GL directly with
+  no Obj-C++ shim. `project.yml` links ANGLE (`-lEGL_angle -lGLESv2_angle -lANGLE -lz`) and
+  Metal, QuartzCore, IOSurface and IOKit; not OpenGL.framework.
 
 - **`SceneStream/`** (`BeatDetector.swift`, `VisualOnsetDetector.swift`,
   `AudioBandAnalyzer.swift`, `DominantColor.swift`, `SceneReducer.swift`,

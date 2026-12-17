@@ -24,6 +24,11 @@ PROJECTM_REPO="${PROJECTM_REPO:-https://github.com/projectM-visualizer/projectm.
 PROJECTM_REF="${PROJECTM_REF:-master}"
 DEPLOYMENT_TARGET="${DEPLOYMENT_TARGET:-15.0}"
 
+# ANGLE (OpenGL ES on Metal), built static by vcpkg's angle[metal] port at this vcpkg
+# commit (the port pins the ANGLE revision). Used by deps.sh and CI's cache key.
+VCPKG_REPO="${VCPKG_REPO:-https://github.com/microsoft/vcpkg.git}"
+VCPKG_REF="${VCPKG_REF:-e2ed80c4ecc681bdce3db921466e766f11af053a}"
+
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 die() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 

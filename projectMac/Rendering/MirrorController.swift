@@ -1,4 +1,6 @@
 import AppKit
+import Metal
+import QuartzCore
 import SwiftUI
 import Synchronization
 
@@ -35,13 +37,12 @@ struct SceneRegion: Sendable {
 }
 
 /// Mirrors the visualizer into extra ordinary windows: "New Mirror Window" opens one you
-/// can drag to another display and fullscreen like any window. Each window's GL view has
-/// its own context *sharing* the main one's objects, so it can sample `ProjectMGLView`'s
-/// scene texture. The scene is rendered once; every mirror aspect-fills a blit of it, so
-/// presets, audio and OSC stay single.
+/// can drag to another display and fullscreen like any window. Each has its own Metal
+/// layer that `MetalPresenter` draws `ProjectMGLView`'s scene texture into. The scene is
+/// rendered once; every mirror aspect-fills it, so presets, audio and OSC stay single.
 ///
-/// Main thread: window lifecycle. CVDisplayLink thread: `draw`, which only takes a
-/// snapshot of `windows` and then the per-context lock.
+/// Main thread: window lifecycle. CVDisplayLink thread: `present`, which only takes a
+/// snapshot of `windows` and each mirror's region.
 final class MirrorController: @unchecked Sendable {
     private let windows = Mutex<[MirrorWindow]>([])
     private weak var mainView: ProjectMGLView?
@@ -71,7 +72,7 @@ final class MirrorController: @unchecked Sendable {
     /// The slice the main window shows.
     var mainRegion: SceneRegion { spanState.withLock { $0?.main } ?? .full }
 
-    /// Called from `ProjectMGLView.prepareOpenGL`, once its context exists.
+    /// Called from `ProjectMGLView.setUp`, once its GL context exists.
     func attach(mainView: ProjectMGLView) {
         self.mainView = mainView
         // Re-slice when displays are added/removed/rearranged or the main window changes display.
@@ -113,7 +114,7 @@ final class MirrorController: @unchecked Sendable {
     /// display with no window of ours yet, or is dropped (and so not saved again) if none is free.
     @MainActor
     private func restoreMirrors() {
-        guard let ctx = mainView?.openGLContext,
+        guard let device = mainView?.gl?.device,
               let saved = UserDefaults.standard.array(forKey: AppSettingsKeys.savedMirrors) as? [[String: Any]] else { return }
         let screens = NSScreen.screens
         var taken = Set([mainView?.window?.screen?.spanKey].compactMap { $0 })
@@ -134,7 +135,7 @@ final class MirrorController: @unchecked Sendable {
             placed.append((screen, entry))
         }
         for (screen, entry) in placed {
-            let mirror = makeMirror(sharing: ctx)
+            let mirror = makeMirror(device: device)
             if let frame = (entry["frame"] as? String).map(NSRectFromString) {
                 mirror.setFrame(frame, display: false)
             } else {
@@ -199,8 +200,8 @@ final class MirrorController: @unchecked Sendable {
             closeMainCover()
         } else if main.styleMask.contains(.fullScreen) {
             main.toggleFullScreen(nil)
-        } else if mainWantsBorderless, let screen = main.screen, let ctx = mainView?.openGLContext {
-            let cover = makeMirror(sharing: ctx)
+        } else if mainWantsBorderless, let screen = main.screen, let device = mainView?.gl?.device {
+            let cover = makeMirror(device: device)
             cover.isMainCover = true
             cover.onToggleFullscreen = { [weak self] in MainActor.assumeIsolated { self?.toggleMainFullscreen() } }
             cover.glView.setRegion(mainRegion)
@@ -321,8 +322,8 @@ final class MirrorController: @unchecked Sendable {
             } else if let ours {
                 ours.window.glView.setRegion(region)
                 windowsNow.append(ours)
-            } else if !spanDeclined.contains(key), let ctx = mainView.openGLContext {
-                let mirror = makeMirror(sharing: ctx)
+            } else if !spanDeclined.contains(key), let device = mainView.gl?.device {
+                let mirror = makeMirror(device: device)
                 mirror.isSpanOwned = true
                 mirror.glView.setRegion(region)
                 mirror.setFrameOrigin(screen.frame.origin)
@@ -430,8 +431,8 @@ final class MirrorController: @unchecked Sendable {
     }
 
     @MainActor
-    private func makeMirror(sharing ctx: NSOpenGLContext) -> MirrorWindow {
-        let mirror = MirrorWindow(sharing: ctx)
+    private func makeMirror(device: MTLDevice) -> MirrorWindow {
+        let mirror = MirrorWindow(device: device)
         mirror.glView.onKeyDown = { [weak self, weak mirror] event in
             MainActor.assumeIsolated {
                 guard let coordinator = self?.coordinator else { return false }
@@ -462,8 +463,8 @@ final class MirrorController: @unchecked Sendable {
 
     @MainActor
     func openMirrorWindow() {
-        guard let ctx = mainView?.openGLContext else { return }
-        let mirror = makeMirror(sharing: ctx)
+        guard let device = mainView?.gl?.device else { return }
+        let mirror = makeMirror(device: device)
         // On another display if there is one, straight to fullscreen there.
         let other = NSScreen.screens.first(where: { $0 != mainView?.window?.screen })
         if let other { mirror.center(on: other) }
@@ -471,11 +472,11 @@ final class MirrorController: @unchecked Sendable {
         if other != nil { mirror.toggleFullScreen(nil) }
     }
 
-    /// CVDisplayLink thread, after the main view's frame is flushed (so the texture's
-    /// commands are submitted before another context reads it).
-    func draw(texture: GLuint, width: GLsizei, height: GLsizei, boost: Float) {
+    /// CVDisplayLink thread, inside the GL context, once the scene is finished: encodes each
+    /// mirror's slice of it into `commandBuffer`, alongside the main window's.
+    func present(_ scene: SceneTexture, with presenter: MetalPresenter, boost: Float, on commandBuffer: MTLCommandBuffer) {
         let current = windows.withLock { $0 }
-        for mirror in current { mirror.glView.draw(texture: texture, width: width, height: height, boost: boost) }
+        for mirror in current { mirror.glView.present(scene, with: presenter, boost: boost, on: commandBuffer) }
     }
 
     /// Each mirror's display headroom, for the HDR boost.
@@ -488,9 +489,9 @@ final class MirrorController: @unchecked Sendable {
 private final class MirrorWindow: NSWindow {
     let glView: MirrorGLView
 
-    init(sharing mainContext: NSOpenGLContext) {
+    init(device: MTLDevice) {
         let size = NSSize(width: 960, height: 540)
-        glView = MirrorGLView(frame: NSRect(origin: .zero, size: size), sharing: mainContext)
+        glView = MirrorGLView(frame: NSRect(origin: .zero, size: size), device: device)
         super.init(contentRect: NSRect(origin: .zero, size: size),
                    styleMask: [.titled, .closable, .miniaturizable, .resizable],
                    backing: .buffered, defer: false)
@@ -499,7 +500,6 @@ private final class MirrorWindow: NSWindow {
         contentAspectRatio = size
         isReleasedWhenClosed = false
         collectionBehavior = [.fullScreenPrimary]
-        if HDR.isActive { colorSpace = HDR.colorSpace }
         center()
         // Borderless windows only stay above everything (menu bar included) while we're the
         // active app, so Cmd-Tab and clicking another app bring it in front, like a game.
@@ -523,8 +523,9 @@ private final class MirrorWindow: NSWindow {
     private var overlayWindow: NSWindow?
 
     /// Puts the main window's overlays (debug, loading, audio error) over the scene, for the
-    /// cover. A transparent child window rather than a subview: a view over an `NSOpenGLView`
-    /// ends up under its surface. Call once the cover has its final frame.
+    /// cover. A transparent child window rather than a subview: that was needed while this was
+    /// an `NSOpenGLView` (its surface covered subviews); over the Metal layer a subview would
+    /// do now. Call once the cover has its final frame.
     func showOverlays(of coordinator: AppCoordinator) {
         let overlay = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
         overlay.isReleasedWhenClosed = false
@@ -636,30 +637,25 @@ private final class MirrorWindow: NSWindow {
     }
 }
 
-/// Aspect-fills the shared scene texture. All GL happens under the context lock.
-private final class MirrorGLView: NSOpenGLView {
-    private var readFramebuffer: GLuint = 0
-    private var expandPass: ExpandPass? // HDR only; created lazily in this view's context
+/// Aspect-fills (its region of) the scene into its own Metal layer; `MirrorController.present`
+/// encodes that on the render thread, with the main window's frame.
+private final class MirrorGLView: NSView {
     let headroom = AtomicFloat(1) // this window's display headroom, set by `updateHeadroom`
-    private var backingSize = (width: GLint(1), height: GLint(1)) // under the context lock
-    private var region = SceneRegion.full // under the context lock
+    // Configured and resized on main; the render thread only asks it for drawables, which
+    // CAMetalLayer allows from any thread.
+    nonisolated(unsafe) private let metalLayer = CAMetalLayer()
+    private var backingSize = CGSize.zero // main thread
+    private let region = Mutex(SceneRegion.full) // set on main, read on the render thread
 
-    func setRegion(_ r: SceneRegion) {
-        guard let ctx = openGLContext else { return }
-        ctx.lock()
-        region = r
-        ctx.unlock()
+    func setRegion(_ r: SceneRegion) { region.withLock { $0 = r } }
+
+    init(frame: NSRect, device: MTLDevice) {
+        super.init(frame: frame)
+        MetalPresenter.configure(metalLayer, device: device)
+        wantsLayer = true
     }
 
-    init(frame: NSRect, sharing mainContext: NSOpenGLContext) {
-        let format = ProjectMGLView.makePixelFormat()
-        super.init(frame: frame, pixelFormat: format)!
-        openGLContext = NSOpenGLContext(format: format, share: mainContext)
-        wantsBestResolutionOpenGLSurface = true
-        wantsExtendedDynamicRangeOpenGLSurface = HDR.isActive
-        // Don't block the render thread on this display's vsync as well as the main one's.
-        openGLContext?.setValues([0], for: .swapInterval)
-    }
+    override func makeBackingLayer() -> CALayer { metalLayer }
 
     required init?(coder: NSCoder) { fatalError("unused") }
 
@@ -687,12 +683,12 @@ private final class MirrorGLView: NSOpenGLView {
         if onKeyDown?(event) != true { super.keyDown(with: event) }
     }
 
-    override func reshape() {
-        super.reshape()
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
         updateBackingSize()
     }
 
-    // `reshape` can run before the view has a window/screen, which measures at 1x; these
+    // A resize can come before the view has a window/screen, which measures at 1x; these
     // re-measure once the real backing scale is known (and when it changes).
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
@@ -708,45 +704,16 @@ private final class MirrorGLView: NSOpenGLView {
     var onBackingSizeChange: (() -> Void)?
 
     private func updateBackingSize() {
-        guard let ctx = openGLContext else { return }
-        ctx.lock()
-        ctx.update()
-        let backing = convertToBacking(bounds)
-        let size = (GLint(backing.width), GLint(backing.height))
-        let changed = size != backingSize
+        MetalPresenter.resize(metalLayer, for: self)
+        let size = metalLayer.drawableSize
+        guard size != backingSize else { return }
         backingSize = size
-        ctx.unlock()
-        // After unlocking: the render thread takes the main lock, then this one.
-        if changed { onBackingSizeChange?() }
+        onBackingSizeChange?()
     }
 
-    func draw(texture: GLuint, width: GLsizei, height: GLsizei, boost: Float) {
-        guard let ctx = openGLContext else { return }
-        ctx.lock()
-        defer { ctx.unlock() }
-        ctx.makeCurrentContext()
-        if HDR.isActive && expandPass == nil { expandPass = ExpandPass() }
-        // This view's slice of the scene, centre-cropped to the destination's aspect ratio.
-        let (sw, sh) = (Double(width), Double(height))
-        let r = region.fillRect(scene: sw, sh, dest: Double(backingSize.width), Double(backingSize.height))
-
-        if let expandPass {
-            expandPass.draw(texture: texture,
-                            uvOffset: (Float(r.x0) / Float(width), Float(r.y0) / Float(height)),
-                            uvScale: (Float(r.x1 - r.x0) / Float(width), Float(r.y1 - r.y0) / Float(height)),
-                            peak: HDR.peak(boost: boost, headroom: headroom.value), width: backingSize.width, height: backingSize.height)
-        } else {
-            if readFramebuffer == 0 { glGenFramebuffers(1, &readFramebuffer) }
-            glBindFramebuffer(GLenum(GL_READ_FRAMEBUFFER), readFramebuffer)
-            glFramebufferTexture2D(GLenum(GL_READ_FRAMEBUFFER), GLenum(GL_COLOR_ATTACHMENT0), GLenum(GL_TEXTURE_2D), texture, 0)
-            glBindFramebuffer(GLenum(GL_DRAW_FRAMEBUFFER), 0)
-            glBlitFramebuffer(
-                r.x0, r.y0, r.x1, r.y1,
-                0, 0, backingSize.width, backingSize.height,
-                GLbitfield(GL_COLOR_BUFFER_BIT), GLenum(GL_LINEAR)
-            )
-        }
-        glBindFramebuffer(GLenum(GL_FRAMEBUFFER), 0)
-        ctx.flushBuffer()
+    /// Render thread. This view's slice of the scene, centre-cropped to its aspect ratio.
+    nonisolated func present(_ scene: SceneTexture, with presenter: MetalPresenter, boost: Float, on commandBuffer: MTLCommandBuffer) {
+        presenter.present(scene, region: region.withLock { $0 }, into: metalLayer,
+                          peak: HDR.peak(boost: boost, headroom: headroom.value), on: commandBuffer)
     }
 }
